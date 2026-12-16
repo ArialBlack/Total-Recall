@@ -12,7 +12,7 @@ export type MemoryKind = 'link' | 'note' | 'image' | 'file' | 'product' | 'answe
 export type MemoryStatus = 'ready' | 'processing' | 'failed';
 
 /** Where the memory came from */
-export type MemorySource = 'web' | 'telegram' | 'extension' | 'upload' | 'ai';
+export type MemorySource = 'web' | 'telegram' | 'extension' | 'android' | 'upload' | 'ai';
 
 export interface MemoryImage {
   src: string;
@@ -403,6 +403,8 @@ export interface ApiTokenItem {
   name: string;
   /** The first characters, e.g. "tr_a1B2c3" */
   prefix: string;
+  /** The app that signed in with it (the Android app); none — made by hand */
+  client?: 'android';
   lastUsedAt?: string;
   createdAt: string;
 }

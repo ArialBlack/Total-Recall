@@ -26,9 +26,10 @@ export const GET = route(async ({ req, userId }) => {
 /**
  * POST /api/v1/memories — a new memory (NewMemory). JSON, or multipart: `data` (JSON) + `files`
  * (photos, a document). → 201 Memory; links, photos and files come back with status=processing.
- * With an API token the memory's source is "extension".
+ * With an API token the memory's source is "extension", or "android" for the Android app's token.
  */
-export const POST = route(async ({ req, userId, via }) => {
+export const POST = route(async ({ req, userId, via, token }) => {
   const { data, files } = await readBody(req);
-  return Response.json(await createMemory(userId, data, files, via === 'token' ? 'extension' : 'web'), { status: 201 });
+  const source = via === 'token' ? (token?.client ?? 'extension') : 'web';
+  return Response.json(await createMemory(userId, data, files, source), { status: 201 });
 });

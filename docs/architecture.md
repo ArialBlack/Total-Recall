@@ -7,6 +7,7 @@ under `UPLOAD_DIR`.
 ```
 browser ── pages (app/(app)/*) ──┐
 extension ─┐                     ├── server/services ── Prisma ── PostgreSQL + pgvector
+android ───┤                     │          │                        │
 bot ───────┴── /api/v1 (REST) ───┘          │                        │
                                              └── enqueue ──► pg-boss jobs (same process)
                                                                ├── process-memory: fetch, extract, previews
@@ -67,6 +68,11 @@ saved as a memory of kind `answer` and asked again later with fresh data.
   every other session. A stale cookie is cleared through `/api/session/end`.
 - Personal API tokens (`Authorization: Bearer tr_…`, only a sha256 is stored) let the extension, the bot
   and scripts call `/api/v1`. Some endpoints (tokens, account) accept the browser session only.
+- The Android app signs in through the browser, like OAuth with PKCE. It opens
+  `/connect?client=android&device=…&state=…&challenge=…`; the person signs in as usual and confirms the
+  device. The page then sends the browser to `totalrecall://auth` with a one-time code, valid for 2 minutes;
+  only the code's hash is stored. The app trades the code and its verifier for its own API token
+  (`POST /auth/device`). It signs out with `DELETE /tokens/current`.
 - Rate limits are in-process sliding windows (`server/rate-limit.ts`): sign-in, API tokens, chat,
   password reset letters.
 
@@ -82,7 +88,7 @@ with 400 / 401 / 403 / 404 / 413 / 429 / 500.
 | Organizing | `/collections`, `/collections/:id`, `/collections/:id/export` (Markdown) · `/smart-collections` · `/tags`, `/tags/:name`, `/tags/:name/merge` · `/tag-suggestions` · `/categories` · `/contacts`, `/contacts/:id`, `/contacts/sync` |
 | To-do and shopping | `GET /todos` · `GET /todos/calendar` · `GET /shopping` |
 | AI | `POST /chat` (SSE) · `GET /chat` (a conversation's history) · `POST /answers` · `POST /answers/:id/refresh` · `POST /ai/reindex` · `GET /ai/status` |
-| Account | `GET, PATCH, DELETE /me` · `POST /me/password` · `GET, POST, DELETE /me/avatar` · `GET, PATCH /settings` · `GET, POST /tokens` · `DELETE /tokens/:id` |
+| Account | `GET, PATCH, DELETE /me` · `POST /me/password` · `GET, POST, DELETE /me/avatar` · `GET, PATCH /settings` · `GET, POST /tokens` · `DELETE /tokens/:id` · `DELETE /tokens/current` · `POST /auth/device` |
 | Telegram | `GET, DELETE /telegram` · `POST /telegram/code` · `/telegram/bot/*` (the bot only, with `TELEGRAM_BOT_SECRET`) |
 
 Outside `/api/v1`: `/api/auth/*` (Auth.js), `/api/session/end`, `/api/health` (database check, used by the

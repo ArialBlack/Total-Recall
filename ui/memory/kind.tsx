@@ -4,6 +4,7 @@ import {
   Image as ImageIcon,
   NotebookPen,
   Send,
+  Smartphone,
   Puzzle,
   Upload,
   ShoppingBag,
@@ -29,6 +30,7 @@ export const sourceMeta: Record<MemorySource, { label: string; icon: LucideIcon 
   web: { label: 'Added on the web', icon: Globe },
   telegram: { label: 'From Telegram', icon: Send },
   extension: { label: 'From browser extension', icon: Puzzle },
+  android: { label: 'From the Android app', icon: Smartphone },
   upload: { label: 'Uploaded', icon: Upload },
   ai: { label: 'Saved from AI answer', icon: Sparkles },
 };

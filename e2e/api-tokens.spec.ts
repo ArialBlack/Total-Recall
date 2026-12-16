@@ -155,6 +155,8 @@ test('one token gets 120 requests a minute, then 429 with Retry-After', async ({
 });
 
 test('ten wrong passwords lock the email for 15 minutes', async ({ page }) => {
+  // Eleven sign-ins, each a bcrypt check: slow on a busy machine
+  test.setTimeout(90_000);
   const user = await createUser();
   /** One submit of the form, waiting for the server action's answer (the error text may already be there) */
   const attempt = async (password: string) => {

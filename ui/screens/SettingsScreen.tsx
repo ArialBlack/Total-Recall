@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
+  Smartphone,
   Sun,
   User as UserIcon,
   Mail,
@@ -488,6 +489,7 @@ function TelegramCard({ initial, initialCode }: { initial: TelegramStatus; initi
 
 const DEMO_TOKENS: ApiTokenItem[] = [
   { id: 't1', name: 'Chrome extension', prefix: 'tr_Kx81Qa', createdAt: '2026-11-02T10:00:00Z', lastUsedAt: '2026-12-15T18:20:00Z' },
+  { id: 't3', name: 'Android · Pixel 8', prefix: 'tr_8fQe2L', client: 'android', createdAt: '2026-12-16T09:00:00Z', lastUsedAt: '2026-12-16T21:10:00Z' },
   { id: 't2', name: 'Backup script', prefix: 'tr_p0ZmW3', createdAt: '2026-10-11T08:00:00Z' },
 ];
 
@@ -621,7 +623,7 @@ function ExtensionAndTokens({ initial }: { initial: ApiTokenItem[] }) {
             <div className="flex items-center gap-2 text-[15px] font-semibold text-ink">
               <KeyRound className="size-4 text-ink-3" /> API tokens
             </div>
-            <p className="mt-0.5 text-[13px] text-ink-3">For the extension and your own scripts. A token acts as you — keep it secret.</p>
+            <p className="mt-0.5 text-[13px] text-ink-3">For the extension, the Android app and your own scripts. A token acts as you — keep it secret.</p>
           </div>
           <Button size="sm" variant="outline" icon={<Plus className="size-4" />} onClick={() => setNaming(true)}>
             New token
@@ -632,7 +634,10 @@ function ExtensionAndTokens({ initial }: { initial: ApiTokenItem[] }) {
             {tokens.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-ink">{t.name}</div>
+                  <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                    {t.client === 'android' && <Smartphone aria-label="Phone" className="size-3.5 shrink-0 text-ink-3" />}
+                    <span className="truncate">{t.name}</span>
+                  </div>
                   <div className="mt-0.5 text-xs text-ink-3">
                     <span className="font-mono">{t.prefix}…</span> · created {formatRelative(t.createdAt)} ·{' '}
                     {t.lastUsedAt ? `last used ${formatRelative(t.lastUsedAt)}` : 'never used'}

@@ -101,8 +101,8 @@ async function prepareFiles(kind: CreateInput['kind'], files: Upload[]): Promise
   return [];
 }
 
-/** Where a memory came from: the web app, an API token (the extension), the Telegram bot */
-export type CaptureSource = 'web' | 'extension' | 'telegram';
+/** Where a memory came from: the web app, an API token (the extension, scripts), the Android app, the Telegram bot */
+export type CaptureSource = 'web' | 'extension' | 'android' | 'telegram';
 
 export async function createMemory(userId: string, input: unknown, files: Upload[] = [], source: CaptureSource = 'web'): Promise<Memory> {
   const d = createSchema.parse(input);

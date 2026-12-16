@@ -69,6 +69,7 @@ const shortSource: Record<NonNullable<Memory['source']>, string> = {
   web: 'Web',
   telegram: 'Telegram',
   extension: 'Extension',
+  android: 'Android',
   upload: 'Upload',
   ai: 'AI answer',
 };

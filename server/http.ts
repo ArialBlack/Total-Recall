@@ -2,7 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { LIMITS, rateLimit } from './rate-limit';
-import { userForToken } from './services/api-tokens';
+import { userForToken, type Client } from './services/api-tokens';
 
 import { HttpError } from './errors';
 
@@ -19,7 +19,13 @@ export function jsonError(status: number, error: string, extra?: Record<string, 
 /** How the request was signed in: the browser session or a personal API token */
 export type AuthVia = 'session' | 'token';
 
-type Handler<P> = (ctx: { req: Request; userId: string; via: AuthVia; params: P }) => Promise<unknown>;
+/** The API token a request came with: which one, and the app it belongs to */
+export interface RequestToken {
+  id: string;
+  client?: Client;
+}
+
+type Handler<P> = (ctx: { req: Request; userId: string; via: AuthVia; token?: RequestToken; params: P }) => Promise<unknown>;
 
 /** Turns what a handler threw into the JSON error; anything unexpected is a logged 500 */
 export function errorResponse(e: unknown): Response {
@@ -42,19 +48,21 @@ export function route<P = Record<string, never>>(handler: Handler<P>, opts: { se
       const header = req.headers.get('authorization');
       let userId: string | undefined;
       let via: AuthVia = 'session';
+      let token: RequestToken | undefined;
       if (header) {
-        const token = /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1];
-        const found = token ? await userForToken(token) : null;
+        const raw = /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1];
+        const found = raw ? await userForToken(raw) : null;
         if (!found) return jsonError(401, 'Invalid or revoked API token');
         if (opts.sessionOnly) return jsonError(403, 'API tokens can’t do this — sign in on the website');
         rateLimit(`token:${found.tokenId}`, LIMITS.token);
         userId = found.userId;
         via = 'token';
+        token = { id: found.tokenId, client: found.client };
       } else {
         userId = (await auth())?.user?.id;
       }
       if (!userId) return jsonError(401, 'Unauthorized');
-      const out = await handler({ req, userId, via, params: await ctx.params });
+      const out = await handler({ req, userId, via, token, params: await ctx.params });
       if (out instanceof Response) return out;
       return out === undefined ? new Response(null, { status: 204 }) : Response.json(out);
     } catch (e) {

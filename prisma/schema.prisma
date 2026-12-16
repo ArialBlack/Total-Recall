@@ -42,6 +42,7 @@ model User {
   telegramLink      TelegramLink?
   telegramLinkCodes TelegramLinkCode[]
   passwordResets    PasswordReset[]
+  deviceCodes       DeviceCode[]
 
   @@map("users")
 }
@@ -134,6 +135,7 @@ enum MemorySource {
   extension
   upload
   ai
+  android
 }
 
 enum TodoVerb {
@@ -481,6 +483,8 @@ model ApiToken {
   tokenHash  String    @unique
   /// The token's first characters, shown in the list
   prefix     String
+  /// The app that signed in with it ("android"); null — made by hand in Settings
+  client     String?
   lastUsedAt DateTime?
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
@@ -502,6 +506,24 @@ model PasswordReset {
 
   @@index([userId])
   @@map("password_resets")
+}
+
+/// An app's sign-in through the browser (/connect): a one-time code the app trades for an API token.
+/// Only the code's sha256 is stored; `challenge` is the app's PKCE S256 challenge.
+model DeviceCode {
+  id         String    @id @default(cuid())
+  userId     String
+  codeHash   String    @unique
+  client     String
+  deviceName String
+  challenge  String
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_codes")
 }
 
 /// A public read-only link to a memory or a collection

@@ -53,6 +53,8 @@ export function rateLimit(key: string, limit: Limit) {
 export const LIMITS = {
   /** Requests with one API token */
   token: { max: 120, windowMs: 60_000, message: 'Too many requests — wait a minute' },
+  /** Trading sign-in codes for tokens, from one address (the codes can't be guessed anyway) */
+  deviceExchange: { max: 30, windowMs: 60_000, message: 'Too many requests — wait a minute' },
   /** Failed password sign-ins to one email */
   signIn: { max: 10, windowMs: 15 * 60_000, message: 'Too many attempts — try again in 15 minutes' },
 } satisfies Record<string, Limit>;
