@@ -1,0 +1,103 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# Next.js (also the e2e and live-check build dirs)
+.next/
+.next-*/
+out/
+
+# e2e / live-check files
+.e2e-uploads/
+.live-uploads/
+
+# The vision-cpu service is an image of its own
+vision-cpu/
+
+# Production
+build/
+dist/
+
+# Misc
+.DS_Store
+*.pem
+
+# Debug
+*.log
+lerna-debug.log*
+
+# Local env files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env*.local
+
+# Vercel
+.vercel
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Development data and database dumps: never part of an image
+data/
+uploads/
+backups/
+# Patterns here match from the context root: the dumps, not prisma/migrations/*/migration.sql
+*.sql
+*.dump
+*.sql.gz
+
+# Git
+.git/
+
+# Telegram bot: a service with an image of its own
+telegram-bot/
+.gitignore
+.gitattributes
+
+# Docker
+Dockerfile*
+docker-compose.yml
+.dockerignore
+
+# Documentation
+docs/
+*.md
+README.md
+
+# Tests
+tests/
+e2e/
+**/*.spec.ts
+**/*.spec.tsx
+**/*.test.ts
+**/*.test.tsx
+playwright.config.ts
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Chrome extension: built and installed separately
+chrome-extension/
+
+# Scripts: not needed at runtime
+scripts/
+
+# Logs
+logs/
+*.log

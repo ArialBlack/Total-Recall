@@ -1,0 +1,81 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+/coverage
+playwright-report/
+test-results/
+e2e/.auth/
+.next-e2e/
+.e2e-uploads/
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Production
+*.log
+*.tgz
+
+# Misc
+.DS_Store
+*.pem
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local env files
+.env
+.env*.local
+.env.development
+.env.production
+
+# Vercel
+.vercel
+
+# Python
+__pycache__/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Docker
+docker-compose.override.yml
+volumes/
+
+# Database data (bind mount of the dev Postgres)
+data/
+
+# Files users uploaded
+uploads/
+
+# Database dumps and backups: they hold users' data (migrations stay tracked)
+/backup.sql
+/*.dump
+/*.sql.gz
+backups/
+
+# IDE
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+/app/generated/prisma
+G8R5wZQW8AYCZA0.jpg
+
+# Storybook
+storybook-static/
+*storybook.log

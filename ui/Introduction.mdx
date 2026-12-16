@@ -1,0 +1,53 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Introduction" />
+
+# Total Recall — the new interface
+
+A personal archive of memories: links, photos, documents, and thoughts. AI processes every memory, and search finds it **by meaning**.
+
+## Where to start
+
+- **Prototype → Full app** — every screen, connected by navigation. Click cards and collections, press <kbd>⌘K</kbd>.
+- **Screens** — each screen on its own: desktop, mobile, light and dark themes, empty and in-between states.
+- **Components** — memory cards and dialogs.
+- **Foundations** — colors, typography, and basic elements.
+
+Switch the theme with the paintbrush button in the Storybook toolbar, and the width with the viewport button (Mobile · 390 / Tablet / Laptop / Desktop).
+
+## Principles
+
+1. **Save in a second.** Quick capture right in the feed: paste a link or jot a thought → Enter. The type is detected automatically; files go in via drag & drop.
+2. **Find without remembering the words.** Search by meaning, an AI answer with links to your memories, and ⌘K from anywhere.
+3. **Remember effortlessly.** A day-by-day timeline and related memories on the memory page.
+4. **AI suggests — you decide.** Tags and categories from AI are suggestions you accept with one click.
+5. **One system, two themes.** Every color is a token; the dark theme uses the same components.
+
+## What's new compared to the current app
+
+| Before | Now |
+|---|---|
+| A separate "Add" page | Quick capture in the feed + a form in a dialog/sheet, with an AI processing animation |
+| A grid of cards | Grid (masonry), list, and a day-by-day timeline; filters by type |
+| Search with a list of results | An AI answer with sources + results with the matched snippet and filters |
+| Chat only for a single memory | Also "Ask your memory" (the whole archive) and "Ask this collection" |
+| — | Favorites, smart collections, tags with a cloud and merging |
+| — | ⌘K command palette, bulk actions, mobile navigation with a "+" button |
+| — | To-do on any memory: "To watch → Watched", "To buy → Bought", deadlines, a calendar |
+| — | A layout per type: photo wall and gallery by month, shopping list, multi-photo memories with a viewer |
+| — | Saved AI answers: what's in your memory + what AI knows beyond it (web) |
+| — | "Who is it for": people from the contact book (synced from the phone in the mobile app) |
+| Light theme only, on daisyUI | Custom tokens, light and dark themes, plus system |
+
+## Typography
+
+Interface text uses **Inter**; display headings and memory titles use **Literata** (it supports Cyrillic too).
+
+## Where the code lives
+
+- `ui/styles/ui.css` — tokens (light and dark themes)
+- `ui/tailwind.config.ts` — Tailwind for the new UI (no daisyUI)
+- `ui/primitives` — buttons, fields, dialogs, menus
+- `ui/memory` — memory cards, feed, quick capture
+- `ui/features` — ⌘K, new memory, chat, collection picker
+- `ui/screens` — screens; data comes in via props, mocks live in `ui/mocks`

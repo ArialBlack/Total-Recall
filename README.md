@@ -1,0 +1,148 @@
+<h1 align="center">Total Recall</h1>
+
+<p align="center">
+  <b>A personal memory for everything you want to keep.</b><br>
+  Save links, notes, photos, files and products in a second — from the web, your browser or Telegram —<br>
+  and find them later by their words or by what they mean. Ask questions and get answers from your own memories.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-7c5cff"></a>
+  <img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-Docker-2496ed">
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-black">
+  <img alt="PostgreSQL + pgvector" src="https://img.shields.io/badge/PostgreSQL-pgvector-336791">
+</p>
+
+![The feed](docs/screenshots/feed.png)
+
+## Why Total Recall
+
+Bookmarks get lost, screenshots pile up in the camera roll, notes end up in five different apps. Total
+Recall is one calm place for all of it. You drop something in, and it reads the page, describes the photo,
+pulls the text out of the PDF, suggests tags and a collection — so that months later a vague question like
+*"that ramen place in Osaka"* or *"what did I want to buy for Dad?"* still finds it.
+
+It is self-hosted and yours: one Docker image and PostgreSQL. AI is optional — without any keys it is a
+fast, private archive with full-text search.
+
+## Features
+
+### Capture anything
+
+- **Links** — the page is read for you: title, text, cover image, site name and, for shops, the price.
+- **Notes** — rich text with headings, lists, links and quotes.
+- **Photos and albums** — previews, the date the photo was taken (EXIF), HEIC support.
+- **Files** — PDF, Word and text documents; their text becomes searchable.
+- **Products** — price, currency, store and who it's for; a photo of a price tag is enough.
+- **Quick capture** right in the feed: paste a link, type a thought or drop a file. Add a note on *why* it
+  matters — it helps both you and the AI find it later.
+
+<p align="center">
+  <img src="docs/screenshots/capture.png" width="49%" alt="New memory dialog">
+  <img src="docs/screenshots/memory-product.png" width="49%" alt="A product memory">
+</p>
+
+### Find it again
+
+- **Search by meaning and by words at once.** "car" finds a note about an automobile; "running" finds
+  "run". Russian and English word forms are understood. Results show the matching passage and a match score.
+- **Answer from your memory.** When your search reads like a question, an answer appears above the results,
+  with numbered links to the memories it came from — and a separate *Beyond your memory* part from general
+  knowledge and the web, clearly kept apart.
+- **Filters** by type, collection and period; `#tag` searches; recent searches.
+- **⌘K command palette** for instant search and navigation from anywhere.
+- **Related memories** on every memory page.
+
+![Search with an answer from your memory](docs/screenshots/search-answer.png)
+
+### Ask your memory
+
+Chat with **one memory**, **a collection** or **everything you've saved**. Answers cite their sources, can
+search the web when your memories don't have the answer, and can be **saved as a memory** of their own —
+and later asked again with fresh data.
+
+<p align="center">
+  <img src="docs/screenshots/memory-chat.png" width="49%" alt="Chat about a memory">
+  <img src="docs/screenshots/ai-answer.png" width="49%" alt="A saved AI answer">
+</p>
+
+### Organize without effort
+
+- **AI enrichment** — a short summary, suggested tags and a category for every memory, descriptions of
+  photos and the text on them. Suggestions wait for your approval; nothing you typed is overwritten.
+- **Collections** with emoji and descriptions, plus **smart collections**: Unsorted, Unread links and more.
+- **Tags** as a cloud or a list — rename, merge and delete them in one place.
+- **Favorites**, bulk selection, and four feed layouts: grid, list, timeline and photos by month.
+- **Your own AI instructions** — tell it how to tag, categorize, describe photos and summarize pages.
+
+<p align="center">
+  <img src="docs/screenshots/collections.png" width="49%" alt="Collections">
+  <img src="docs/screenshots/tags.png" width="49%" alt="Tags">
+</p>
+
+### To-do, watchlist and shopping
+
+Any memory can become a to-do with a verb — **watch, read, play, listen, buy, visit, cook** — a due date and
+a person it's for. See them as a list grouped by Overdue, Today and Later, or on a calendar. Products form a
+**shopping list** with what's *left to spend*, filtered by who the gifts are for.
+
+<p align="center">
+  <img src="docs/screenshots/todo.png" width="49%" alt="To-do list">
+  <img src="docs/screenshots/shopping.png" width="49%" alt="Shopping list">
+</p>
+
+### Photos
+
+A gallery of everything you've snapped or saved, by date, with AI descriptions that make photos findable by
+what's in them.
+
+![Photos](docs/screenshots/photos.png)
+
+### Works everywhere, day and night
+
+A responsive interface for desktop and phone, with light and dark themes.
+
+<p align="center">
+  <img src="docs/screenshots/mobile-feed.png" width="24%" alt="Feed on a phone">
+  <img src="docs/screenshots/mobile-memory.png" width="24%" alt="A memory on a phone">
+  <img src="docs/screenshots/mobile-search.png" width="24%" alt="Search on a phone">
+</p>
+
+![Dark theme](docs/screenshots/feed-dark.png)
+
+## Integrations
+
+| | |
+|---|---|
+| **Telegram bot** | Send the bot a link, a note, a photo, an album or a file — it becomes a memory and the bot replies with a link to it. Connect your chat with a one-time code from Settings. [Learn more](telegram-bot/README.md) |
+| **Chrome extension** | Save the open page with a note, or right-click to save a link, a selected quote, an image, a chosen part of an article, or a whole X / Twitter thread. [Learn more](chrome-extension/README.md) |
+| **Personal API tokens** | Connect your own scripts and tools; each token acts as you and can be revoked any time. See the [architecture notes](docs/architecture.md). |
+| **AI providers** | Claude (Anthropic) for enrichment, photo descriptions and chat; Voyage AI for search by meaning; Tavily for web search; an optional on-premise vision model ([vision-cpu](vision-cpu/README.md)) for photos the main model declines. Every part is optional. |
+| **Google sign-in and email** | Sign in with Google or a password; "Forgot password" letters over any SMTP server. |
+
+![Integrations in Settings](docs/screenshots/settings-integrations.png)
+
+## Your data
+
+- **Self-hosted** — runs on your server with Docker; your files stay on your disk.
+- **Private by default** — every account sees only its own memories; files are served only to their owner.
+- **Account controls** — profile and avatar, password change and reset (other sessions end at once), and
+  deleting the account together with all its data and files.
+- **Export** any collection to Markdown.
+
+## Get started
+
+- [Self-hosting](docs/self-hosting.md) — run it with Docker Compose and configure the optional parts.
+- [Development](docs/development.md) — local setup, Storybook, tests and project layout.
+- [Architecture](docs/architecture.md) — how it works inside, and the REST API.
+- [Telegram bot](telegram-bot/README.md) · [Chrome extension](chrome-extension/README.md) ·
+  [vision-cpu](vision-cpu/README.md)
+
+## Built with
+
+Next.js 16 and React 19 · PostgreSQL with pgvector and full-text search · Prisma · pg-boss · Auth.js ·
+Tailwind CSS · Storybook · Playwright · Claude, Voyage AI and Tavily · grammY · Florence-2
+
+## License
+
+[MIT](LICENSE) — free to use, modify and share.

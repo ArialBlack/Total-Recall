@@ -1,0 +1,40 @@
+services:
+  # Dev database for `npm run dev`: PostgreSQL + pgvector (vectors live in Postgres)
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: total-recall-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: total_recall
+    ports:
+      - "7432:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # vision-cpu (Florence-2): describes photos the AI model declined
+  vision-cpu:
+    container_name: vision-cpu
+    build:
+      context: ./vision-cpu
+      dockerfile: Dockerfile
+    ports:
+      - "7080:8080"
+    volumes:
+      - ./uploads:/uploads:ro  # read-only access to uploaded files
+    environment:
+      - LOG_LEVEL=INFO
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s  # the first model load takes a while
+    restart: unless-stopped
+
+# Bind mounts keep all data in ./data/ and ./uploads/, easy to move

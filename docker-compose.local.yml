@@ -1,0 +1,91 @@
+# The whole app in containers, the way Dokploy runs it: the image from ./Dockerfile, Postgres with
+# pgvector (pg18, as planned for production) and vision-cpu. Its own database and files: the dev
+# setup (npm run dev on :3001, the database on :7432) is not touched.
+#
+#   docker compose -f docker-compose.local.yml up -d --build      → http://localhost:3000, mail at :8025
+#   docker compose -f docker-compose.local.yml logs -f app
+#   docker compose -f docker-compose.local.yml down                (add -v to drop its data)
+#
+# Keys (AI, Google) come from .env.local; the database, address and files are set below.
+# A user without Google:
+#   DATABASE_URL=postgresql://postgres:postgres@localhost:7433/total_recall npm run user:create -- --email … --password …
+# e2e against these containers: npm run test:e2e:docker (docker-compose.e2e.yml).
+name: total-recall-local
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: total_recall
+    volumes:
+      - db:/var/lib/postgresql
+    ports:
+      - "7433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      target: production
+    image: total-recall-app:local
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/total_recall
+      AUTH_URL: http://localhost:3000
+      NEXTAUTH_URL: http://localhost:3000
+      UPLOAD_DIR: /app/uploads
+      VISION_CPU_URL: http://vision-cpu:8080
+      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
+      # Letters ("Forgot password") go to Mailpit: read them at http://localhost:8025
+      SMTP_URL: smtp://mailpit:1025
+      MAIL_FROM: Total Recall <no-reply@total-recall.local>
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Catches every letter the app sends and shows it in a web inbox instead of delivering
+  mailpit:
+    image: axllent/mailpit:v1.29
+    ports:
+      - "8025:8025"
+    environment:
+      MP_MAX_MESSAGES: 500
+
+  vision-cpu:
+    build: ./vision-cpu
+    image: total-recall-vision-cpu:local
+
+  # The Telegram bot: only with --profile telegram. Needs TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_SECRET and
+  # TELEGRAM_BOT_USERNAME in .env.local (the app reads the last two too).
+  #   docker compose -f docker-compose.local.yml --profile telegram up -d --build
+  telegram-bot:
+    profiles: [telegram]
+    build: ./telegram-bot
+    image: total-recall-telegram-bot:local
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      API_URL: http://app:3000
+      APP_URL: http://localhost:3000
+    restart: unless-stopped
+    depends_on:
+      - app
+
+volumes:
+  db:
+  uploads:

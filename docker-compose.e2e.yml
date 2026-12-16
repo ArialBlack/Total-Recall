@@ -1,0 +1,56 @@
+# e2e against the production image: npm run test:e2e:docker (scripts/e2e-docker.sh).
+# On top of docker-compose.local.yml: the test database, the e2e settings of playwright.config.ts,
+# deterministic AI, and the fixture website sharing the app's network (localhost:3999 for both).
+name: total-recall-e2e
+
+services:
+  db:
+    environment:
+      POSTGRES_DB: total_recall_test
+    ports: !override
+      - "7434:5432"
+
+  app:
+    env_file: !reset []
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/total_recall_test
+      AUTH_URL: http://localhost:3002
+      NEXTAUTH_URL: http://localhost:3002
+      AUTH_SECRET: e2e-secret-not-for-production-0123456789
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
+      FETCH_ALLOW_PRIVATE: localhost:3999
+      AI_PROVIDER: fake
+      VISION_CPU_URL: ""
+      # e2e/env.ts
+      TELEGRAM_BOT_SECRET: e2e-bot-secret-0123456789
+      TELEGRAM_BOT_USERNAME: TotalRecallTestBot
+      SMTP_URL: smtp://mailpit:1025
+      MAIL_FROM: Total Recall <no-reply@total-recall.local>
+    # Tests put files into .e2e-uploads and read them back: the app writes there as the host user
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}"
+    ports: !override
+      - "3002:3000"
+      - "3999:3999"
+    volumes: !override
+      - ./.e2e-uploads:/app/uploads
+
+  # e2e/fixtures/site.mjs, run by the app image (it has sharp) inside the app's network
+  site:
+    image: total-recall-app:local
+    entrypoint: ["node", "/app/e2e-site/site.mjs"]
+    volumes:
+      - ./e2e/fixtures:/app/e2e-site:ro
+    network_mode: service:app
+    depends_on:
+      - app
+
+  # Tests read the letters through its API (e2e/env.ts: E2E_MAILPIT_URL); SMTP on :1026 for an
+  # e2e server outside docker (playwright.config.ts)
+  mailpit:
+    ports: !override
+      - "8026:8025"
+      - "1026:1025"
+
+  vision-cpu:
+    profiles: [vision]

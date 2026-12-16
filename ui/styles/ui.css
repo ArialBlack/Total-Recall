@@ -1,0 +1,142 @@
+@config "../tailwind.config.ts";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens. Values are RGB triplets so opacity modifiers work
+ * (bg-accent/10 etc.). Dark theme = .dark class on <html>.
+ */
+@layer base {
+  :root {
+    color-scheme: light;
+    --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+    --font-display: 'Literata Variable', Literata, Georgia, serif;
+    --canvas: 248 246 242;
+    --surface: 255 255 255;
+    --surface-2: 242 239 234;
+    --surface-3: 233 229 222;
+    --line: 229 224 216;
+    --line-strong: 208 201 190;
+    --ink: 28 25 23;
+    --ink-2: 87 80 73;
+    --ink-3: 135 127 118;
+    --accent: 226 87 58;
+    --accent-strong: 196 66 40;
+    --accent-soft: 253 234 227;
+    --accent-ink: 255 255 255;
+    --danger: 200 46 46;
+    --danger-soft: 253 232 232;
+    --success: 34 135 84;
+    --success-soft: 224 245 233;
+    --kind-link: 37 110 200;
+    --kind-link-soft: 227 238 252;
+    --kind-note: 181 122 12;
+    --kind-note-soft: 251 241 216;
+    --kind-image: 168 62 150;
+    --kind-image-soft: 249 231 245;
+    --kind-file: 31 133 110;
+    --kind-file-soft: 222 244 237;
+    --kind-shop: 104 84 206;
+    --kind-shop-soft: 236 233 252;
+    --shadow: 41 33 24;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --canvas: 18 17 15;
+    --surface: 27 25 23;
+    --surface-2: 36 33 30;
+    --surface-3: 47 43 39;
+    --line: 50 46 42;
+    --line-strong: 72 67 61;
+    --ink: 240 236 230;
+    --ink-2: 184 177 168;
+    --ink-3: 130 123 115;
+    --accent: 255 124 92;
+    --accent-strong: 255 148 120;
+    --accent-soft: 62 34 27;
+    --accent-ink: 28 14 10;
+    --danger: 248 113 113;
+    --danger-soft: 60 26 26;
+    --success: 74 200 134;
+    --success-soft: 22 52 37;
+    --kind-link: 112 168 240;
+    --kind-link-soft: 24 38 58;
+    --kind-note: 232 182 84;
+    --kind-note-soft: 52 40 18;
+    --kind-image: 228 128 210;
+    --kind-image-soft: 54 28 50;
+    --kind-file: 92 204 172;
+    --kind-file-soft: 20 48 41;
+    --kind-shop: 164 148 250;
+    --kind-shop-soft: 38 33 66;
+    --shadow: 0 0 0;
+  }
+
+  html {
+    @apply bg-canvas font-sans text-ink antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-canvas text-ink;
+  }
+
+  ::selection {
+    @apply bg-accent/25;
+  }
+
+  /* Keyboard focus ring; inputs have their own focus style */
+  :is(button, a, [role='switch'], [role='radio'], [tabindex]):focus-visible {
+    @apply outline-none ring-2 ring-accent/60 ring-offset-2 ring-offset-canvas;
+  }
+}
+
+@layer components {
+  /* Memory body: readable typography for editor HTML */
+  .prose-memory {
+    @apply text-[15px] leading-7 text-ink-2;
+  }
+  .prose-memory > * + * {
+    @apply mt-4;
+  }
+  .prose-memory h2 {
+    @apply mt-8 font-display text-xl font-semibold text-ink;
+  }
+  .prose-memory h3 {
+    @apply mt-6 text-base font-semibold text-ink;
+  }
+  .prose-memory a {
+    @apply text-accent underline decoration-accent/30 underline-offset-2 hover:decoration-accent;
+  }
+  .prose-memory ul {
+    @apply list-disc space-y-1.5 pl-5;
+  }
+  .prose-memory ol {
+    @apply list-decimal space-y-1.5 pl-5;
+  }
+  .prose-memory blockquote {
+    @apply border-l-2 border-accent/50 pl-4 italic text-ink-2;
+  }
+  .prose-memory code {
+    @apply rounded bg-surface-2 px-1.5 py-0.5 text-[13px] text-ink;
+  }
+  .prose-memory strong {
+    @apply font-semibold text-ink;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+  }
+}
