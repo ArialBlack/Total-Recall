@@ -37,9 +37,33 @@ data class NewMemory(
     val tags: List<String>? = null,
 )
 
-/** GET /api/v1/collections */
+/** GET /api/v1/collections[?covers=1] (covers — up to 4 pictures) */
 @Serializable
-data class CollectionItem(val id: String, val name: String, val emoji: String = "", val count: Int = 0)
+data class CollectionItem(
+    val id: String,
+    val name: String,
+    val emoji: String = "",
+    val count: Int = 0,
+    val description: String? = null,
+    val covers: List<String> = emptyList(),
+    val updatedAt: String = "",
+) {
+    val label get() = listOf(emoji, name).filter { it.isNotBlank() }.joinToString(" ")
+}
+
+/** GET /api/v1/smart-collections: Unsorted, Unread links, Photos this year, Documents */
+@Serializable
+data class SmartCollection(val id: String, val title: String, val count: Int = 0)
+
+/** GET /api/v1/search: best first; `highlight` has the matched words **marked** */
+@Serializable
+data class SearchResults(
+    val items: List<Memory>,
+    val total: Int = 0,
+    val mode: String = "hybrid",
+    val match: String = "all",
+    val nextOffset: Int? = null,
+)
 
 /** GET /api/v1/preview?url= */
 @Serializable
@@ -93,6 +117,8 @@ data class Memory(
     val todo: Todo? = null,
     val product: Product? = null,
     val answer: AnswerView? = null,
+    /** Search: the matched words in context, **marked** */
+    val highlight: String? = null,
 ) {
     val processing get() = status == "processing"
     val failed get() = status == "failed"

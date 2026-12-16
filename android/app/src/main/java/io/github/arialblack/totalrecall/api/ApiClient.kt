@@ -6,6 +6,7 @@ import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -126,7 +127,33 @@ class ApiClient(
         return request("POST", "/api/v1/memories", body, CreatedMemory.serializer())!!
     }
 
-    suspend fun collections(): List<CollectionItem> = get("/api/v1/collections", ListSerializer(CollectionItem.serializer()))
+    suspend fun collections(covers: Boolean = false): List<CollectionItem> =
+        get("/api/v1/collections" + if (covers) "?covers=1" else "", ListSerializer(CollectionItem.serializer()))
+
+    suspend fun smartCollections(): List<SmartCollection> = get("/api/v1/smart-collections", ListSerializer(SmartCollection.serializer()))
+
+    /**
+     * Search by meaning and words (or `#tag`). The next pages pass back the first page's `mode` and
+     * `match` with its `nextOffset`.
+     */
+    suspend fun search(q: String, kind: String? = null, offset: Int = 0, mode: String? = null, match: String? = null): SearchResults {
+        val query = buildList {
+            add("q=" + encode(q))
+            kind?.let { add("kind=" + encode(it)) }
+            if (offset > 0) add("offset=$offset")
+            mode?.let { add("mode=$it") }
+            match?.let { add("match=$it") }
+        }
+        return get("/api/v1/search?" + query.joinToString("&"), SearchResults.serializer())
+    }
+
+    suspend fun recentSearches(): List<String> = get("/api/v1/search/recent", ListSerializer(String.serializer()))
+
+    suspend fun rememberSearch(q: String) {
+        request<Unit>("POST", "/api/v1/search/recent", ApiJson.encodeToString(RecentSearch.serializer(), RecentSearch(q)).toRequestBody(JSON), null)
+    }
+
+    suspend fun clearSearches() = delete("/api/v1/search/recent")
 
     suspend fun preview(url: String): LinkPreview =
         get("/api/v1/preview?url=" + encode(url), LinkPreview.serializer())
@@ -138,6 +165,9 @@ class ApiClient(
             if (filter.favorite) add("favorite=true")
             filter.tag?.let { add("tag=" + encode(it)) }
             filter.collectionId?.let { add("collectionId=" + encode(it)) }
+            if (filter.uncollected) add("uncollected=true")
+            if (filter.unread) add("unread=true")
+            filter.from?.let { add("from=" + encode(it)) }
             cursor?.let { add("cursor=" + encode(it)) }
             if (counts) add("counts=1")
             add("limit=$limit")
@@ -159,7 +189,27 @@ data class MemoryFilter(
     val favorite: Boolean = false,
     val tag: String? = null,
     val collectionId: String? = null,
-)
+    /** In no collection ("Unsorted") */
+    val uncollected: Boolean = false,
+    /** Links never opened ("Unread links") */
+    val unread: Boolean = false,
+    /** Created on or after (ISO date) */
+    val from: String? = null,
+) {
+    companion object {
+        /** A smart collection's filter (server/services/collections.ts smartQuery) */
+        fun smart(id: String, year: Int = java.time.LocalDate.now().year): MemoryFilter? = when (id) {
+            "unsorted" -> MemoryFilter(uncollected = true)
+            "unread" -> MemoryFilter(kind = "link", unread = true)
+            "photos" -> MemoryFilter(kind = "image", from = "$year-01-01")
+            "documents" -> MemoryFilter(kind = "file")
+            else -> null
+        }
+    }
+}
+
+@kotlinx.serialization.Serializable
+private data class RecentSearch(val q: String)
 
 /** A file to send with a new memory */
 data class UploadFile(val name: String, val mime: String, val file: File)

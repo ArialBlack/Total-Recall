@@ -9,6 +9,26 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FolderSpecial
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.navArgument
+import io.github.arialblack.totalrecall.api.CollectionItem
+import io.github.arialblack.totalrecall.api.MemoryFilter
+import io.github.arialblack.totalrecall.ui.collections.CollectionsScreen
+import io.github.arialblack.totalrecall.ui.search.SearchScreen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -68,6 +88,21 @@ private fun Root(vm: AppViewModel) {
     }
 }
 
+/** The three places at the bottom; everything else opens over them with a back button */
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val optionalTitle = navArgument("title") {
+    type = NavType.StringType
+    nullable = true
+    defaultValue = null
+}
+
+private val TABS = listOf(
+    Tab("feed", "Feed", Icons.Outlined.Home),
+    Tab("collections", "Collections", Icons.Outlined.FolderSpecial),
+    Tab("search", "Search", Icons.Outlined.Search),
+)
+
 @Composable
 private fun SignedIn(session: Session, vm: AppViewModel) {
     val nav = rememberNavController()
@@ -80,18 +115,73 @@ private fun SignedIn(session: Session, vm: AppViewModel) {
     }
     val open: (String) -> Unit = { id -> nav.navigate("memory/" + Uri.encode(id)) }
     val openTag: (String) -> Unit = { tag -> nav.navigate("tag/" + Uri.encode(tag)) }
-    NavHost(nav, startDestination = "feed") {
-        composable("feed") {
-            FeedScreen(session, onOpen = open, onSettings = { nav.navigate("settings") }, onSignedOut = vm::signedOutByServer)
+    val openCollection: (CollectionItem) -> Unit = { c -> nav.navigate("collection/" + Uri.encode(c.id) + "?title=" + Uri.encode(c.label)) }
+    val back: () -> Unit = { nav.popBackStack() }
+    val signedOut = vm::signedOutByServer
+    val current = nav.currentBackStackEntryAsState().value?.destination?.route
+    Scaffold(
+        bottomBar = {
+            if (TABS.any { it.route == current }) {
+                NavigationBar {
+                    TABS.forEach { tab ->
+                        NavigationBarItem(
+                            selected = current == tab.route,
+                            onClick = {
+                                nav.navigate(tab.route) {
+                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(nav, startDestination = "feed", modifier = Modifier.padding(bottom = padding.calculateBottomPadding()).consumeWindowInsets(padding)) {
+            composable("feed") {
+                FeedScreen(session, onOpen = open, onSettings = { nav.navigate("settings") }, onSignedOut = signedOut)
+            }
+            composable("collections") {
+                CollectionsScreen(session, onCollection = openCollection, onSmart = { s -> nav.navigate("smart/" + Uri.encode(s.id) + "?title=" + Uri.encode(s.title)) }, onSignedOut = signedOut)
+            }
+            composable("search") { SearchScreen(session, onOpen = open, onSignedOut = signedOut) }
+            composable("memory/{id}") { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                MemoryScreen(session, id, onBack = back, onOpen = open, onTag = openTag, onCollection = openCollection, onSignedOut = signedOut)
+            }
+            composable("tag/{tag}") { entry ->
+                val tag = entry.arguments?.getString("tag").orEmpty()
+                FeedScreen(session, onOpen = open, base = MemoryFilter(tag = tag), title = "#$tag", emptyText = "No memories with #$tag", onBack = back, onSignedOut = signedOut)
+            }
+            composable("collection/{id}?title={title}", arguments = listOf(optionalTitle)) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                FeedScreen(
+                    session,
+                    onOpen = open,
+                    base = MemoryFilter(collectionId = id),
+                    title = entry.arguments?.getString("title") ?: "Collection",
+                    emptyText = "Nothing in this collection yet",
+                    onBack = back,
+                    onSignedOut = signedOut,
+                )
+            }
+            composable("smart/{id}?title={title}", arguments = listOf(optionalTitle)) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                FeedScreen(
+                    session,
+                    onOpen = open,
+                    base = MemoryFilter.smart(id) ?: MemoryFilter(),
+                    title = entry.arguments?.getString("title") ?: "Collection",
+                    emptyText = "Nothing here right now",
+                    onBack = back,
+                    onSignedOut = signedOut,
+                )
+            }
+            composable("settings") { SettingsScreen(session, onBack = back, onSignOut = vm::signOut) }
         }
-        composable("memory/{id}") { entry ->
-            val id = entry.arguments?.getString("id").orEmpty()
-            MemoryScreen(session, id, onBack = { nav.popBackStack() }, onOpen = open, onTag = openTag, onSignedOut = vm::signedOutByServer)
-        }
-        composable("tag/{tag}") { entry ->
-            val tag = entry.arguments?.getString("tag").orEmpty()
-            FeedScreen(session, onOpen = open, tag = tag, onBack = { nav.popBackStack() }, onSignedOut = vm::signedOutByServer)
-        }
-        composable("settings") { SettingsScreen(session, onBack = { nav.popBackStack() }, onSignOut = vm::signOut) }
     }
 }

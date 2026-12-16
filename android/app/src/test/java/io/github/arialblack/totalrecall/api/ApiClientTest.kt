@@ -96,6 +96,46 @@ class ApiClientTest {
     }
 
     @Test
+    fun feedFilters() = runTest {
+        val api = ApiClient(base, "tr_abc")
+        repeat(3) { server.enqueue(json(200, """{"items":[],"nextCursor":null}""")) }
+        api.memories(MemoryFilter(kind = "note", favorite = true), counts = true)
+        assertEquals("kind=note&favorite=true&counts=1&limit=30", server.takeRequest().url.encodedQuery)
+        api.memories(MemoryFilter(tag = "rock & roll", collectionId = "c1"), cursor = "abc")
+        assertEquals("tag=rock%20%26%20roll&collectionId=c1&cursor=abc&limit=30", server.takeRequest().url.encodedQuery)
+        api.memories(MemoryFilter.smart("photos", year = 2026)!!)
+        assertEquals("kind=image&from=2026-01-01&limit=30", server.takeRequest().url.encodedQuery)
+    }
+
+    @Test
+    fun smartCollectionsAsTheServerDefinesThem() {
+        assertEquals(MemoryFilter(uncollected = true), MemoryFilter.smart("unsorted"))
+        assertEquals(MemoryFilter(kind = "link", unread = true), MemoryFilter.smart("unread"))
+        assertEquals(MemoryFilter(kind = "file"), MemoryFilter.smart("documents"))
+        assertNull(MemoryFilter.smart("nope"))
+    }
+
+    @Test
+    fun searchAndItsNextPages() = runTest {
+        val api = ApiClient(base, "tr_abc")
+        server.enqueue(json(200, """{"items":[{"id":"m1","kind":"note","title":"Bread","highlight":"fresh **bread**"}],"total":21,"mode":"words","match":"any","nextOffset":20}"""))
+        val first = api.search("fresh bread", kind = "note")
+        assertEquals("q=fresh%20bread&kind=note", server.takeRequest().url.encodedQuery)
+        assertEquals("fresh **bread**", first.items[0].highlight)
+        assertEquals(20, first.nextOffset)
+
+        server.enqueue(json(200, """{"items":[],"total":21,"mode":"words","match":"any","nextOffset":null}"""))
+        api.search("fresh bread", offset = 20, mode = first.mode, match = first.match)
+        assertEquals("q=fresh%20bread&offset=20&mode=words&match=any", server.takeRequest().url.encodedQuery)
+
+        server.enqueue(MockResponse.Builder().code(204).build())
+        api.rememberSearch("fresh bread")
+        val remember = server.takeRequest()
+        assertEquals("POST", remember.method)
+        assertEquals("""{"q":"fresh bread"}""", remember.body?.utf8())
+    }
+
+    @Test
     fun signingOutRevokesTheCurrentToken() = runTest {
         server.enqueue(MockResponse.Builder().code(204).build())
         ApiClient(base, "tr_abc").revokeCurrentToken()

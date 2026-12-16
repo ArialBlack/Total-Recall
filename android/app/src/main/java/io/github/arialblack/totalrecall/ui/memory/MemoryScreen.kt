@@ -70,6 +70,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import coil3.compose.AsyncImage
+import io.github.arialblack.totalrecall.api.CollectionItem
 import io.github.arialblack.totalrecall.api.Memory
 import io.github.arialblack.totalrecall.api.MemoryImage
 import io.github.arialblack.totalrecall.data.Session
@@ -91,7 +92,15 @@ import java.util.Locale
 /** One memory: photos, title, link, note, the content, tags, collections, related */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MemoryScreen(session: Session, id: String, onBack: () -> Unit, onOpen: (String) -> Unit, onTag: (String) -> Unit, onSignedOut: () -> Unit = {}) {
+fun MemoryScreen(
+    session: Session,
+    id: String,
+    onBack: () -> Unit,
+    onOpen: (String) -> Unit,
+    onTag: (String) -> Unit,
+    onCollection: (CollectionItem) -> Unit = {},
+    onSignedOut: () -> Unit = {},
+) {
     val vm: MemoryViewModel = viewModel(key = "memory:$id", factory = viewModelFactory { initializer { MemoryViewModel(session.api, id) } })
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -115,7 +124,7 @@ fun MemoryScreen(session: Session, id: String, onBack: () -> Unit, onOpen: (Stri
         PullToRefreshBox(isRefreshing = ui.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {
             val memory = ui.memory
             when {
-                memory != null -> Content(session, memory, ui, onLink, onOpen, onTag)
+                memory != null -> Content(session, memory, ui, onLink, onOpen, onTag, onCollection)
                 ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { Problem(ui.error.orEmpty(), onRetry = vm::retry) }
             }
@@ -125,7 +134,15 @@ fun MemoryScreen(session: Session, id: String, onBack: () -> Unit, onOpen: (Stri
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Content(session: Session, memory: Memory, ui: MemoryUi, onLink: (Uri) -> Unit, onOpen: (String) -> Unit, onTag: (String) -> Unit) {
+private fun Content(
+    session: Session,
+    memory: Memory,
+    ui: MemoryUi,
+    onLink: (Uri) -> Unit,
+    onOpen: (String) -> Unit,
+    onTag: (String) -> Unit,
+    onCollection: (CollectionItem) -> Unit,
+) {
     val context = LocalContext.current
     var viewer by rememberSaveable { mutableStateOf<Int?>(null) }
     // The memory page gets the original photos; a link's cover isn't a photo of the memory
@@ -197,8 +214,8 @@ private fun Content(session: Session, memory: Memory, ui: MemoryUi, onLink: (Uri
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ui.collections.forEach { c ->
                         AssistChip(
-                            onClick = {},
-                            label = { Text(listOf(c.emoji, c.name).filter { it.isNotBlank() }.joinToString(" ")) },
+                            onClick = { onCollection(c) },
+                            label = { Text(c.label) },
                             leadingIcon = if (c.emoji.isBlank()) {
                                 { Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(16.dp)) }
                             } else null,

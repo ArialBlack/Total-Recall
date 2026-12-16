@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -51,20 +52,23 @@ import io.github.arialblack.totalrecall.ui.Logo
 
 /**
  * The feed: chips for kinds and favorites, cards in columns, pull to refresh, more on scroll.
- * With a tag it is that tag's feed (a title and a back button instead of the logo).
+ * With a [base] filter it is a tag's, a collection's or a smart collection's feed: a [title] and a
+ * back button instead of the logo; no chips when the filter already picks the kind.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedScreen(
     session: Session,
     onOpen: (String) -> Unit,
+    base: MemoryFilter = MemoryFilter(),
+    title: String? = null,
+    subtitle: String? = null,
+    emptyText: String? = null,
     onSettings: (() -> Unit)? = null,
-    tag: String? = null,
     onBack: (() -> Unit)? = null,
     onSignedOut: () -> Unit = {},
 ) {
-    val base = MemoryFilter(tag = tag)
-    val vm: FeedViewModel = viewModel(key = "feed:${session.server}:${session.token.hashCode()}:$tag", factory = viewModelFactory {
+    val vm: FeedViewModel = viewModel(key = "feed:${session.server}:${session.token.hashCode()}:$base", factory = viewModelFactory {
         initializer { FeedViewModel(session.api, base) }
     })
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -72,7 +76,16 @@ fun FeedScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { if (tag != null) Text("#$tag") else Logo(size = 30.dp) },
+                title = {
+                    if (title == null) {
+                        Logo(size = 30.dp)
+                    } else {
+                        Column {
+                            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                },
                 navigationIcon = {
                     onBack?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } }
                 },
@@ -83,13 +96,13 @@ fun FeedScreen(
         },
     ) { padding ->
         PullToRefreshBox(isRefreshing = ui.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {
-            Feed(session, ui, vm, onOpen, emptyText = if (tag != null) "No memories with #$tag" else null)
+            Feed(session, ui, vm, onOpen, emptyText = emptyText, chips = base.kind == null)
         }
     }
 }
 
 @Composable
-private fun Feed(session: Session, ui: FeedUi, vm: FeedViewModel, onOpen: (String) -> Unit, emptyText: String?) {
+private fun Feed(session: Session, ui: FeedUi, vm: FeedViewModel, onOpen: (String) -> Unit, emptyText: String?, chips: Boolean) {
     val grid = rememberLazyStaggeredGridState()
     // Five cards from the end: the next page
     val nearEnd by remember {
@@ -109,7 +122,7 @@ private fun Feed(session: Session, ui: FeedUi, vm: FeedViewModel, onOpen: (Strin
         verticalItemSpacing = 10.dp,
         modifier = Modifier.fillMaxSize().testTag("feed"),
     ) {
-        item(span = StaggeredGridItemSpan.FullLine, key = "chips") { Chips(ui, vm::select) }
+        if (chips) item(span = StaggeredGridItemSpan.FullLine, key = "chips") { Chips(ui, vm::select) }
         when {
             ui.loading -> item(span = StaggeredGridItemSpan.FullLine, key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
