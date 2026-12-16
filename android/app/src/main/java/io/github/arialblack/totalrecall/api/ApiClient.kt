@@ -5,12 +5,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.SerializationStrategy
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -110,4 +115,22 @@ class ApiClient(
 
     /** The token signs itself out */
     suspend fun revokeCurrentToken() = delete("/api/v1/tokens/current")
+
+    /** A new memory: JSON, or multipart (`data` + `files`) when there are files */
+    suspend fun createMemory(memory: NewMemory, files: List<UploadFile> = emptyList()): CreatedMemory {
+        val data = ApiJson.encodeToString(NewMemory.serializer(), memory)
+        if (files.isEmpty()) return request("POST", "/api/v1/memories", data.toRequestBody(JSON), CreatedMemory.serializer())!!
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("data", data).apply {
+            files.forEach { f -> addFormDataPart("files", f.name, f.file.asRequestBody(f.mime.toMediaTypeOrNull())) }
+        }.build()
+        return request("POST", "/api/v1/memories", body, CreatedMemory.serializer())!!
+    }
+
+    suspend fun collections(): List<CollectionItem> = get("/api/v1/collections", ListSerializer(CollectionItem.serializer()))
+
+    suspend fun preview(url: String): LinkPreview =
+        get("/api/v1/preview?url=" + java.net.URLEncoder.encode(url, "UTF-8"), LinkPreview.serializer())
 }
+
+/** A file to send with a new memory */
+data class UploadFile(val name: String, val mime: String, val file: File)

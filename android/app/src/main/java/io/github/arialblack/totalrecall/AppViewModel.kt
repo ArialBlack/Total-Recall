@@ -10,6 +10,7 @@ import io.github.arialblack.totalrecall.api.ApiException
 import io.github.arialblack.totalrecall.auth.BrowserSignIn
 import io.github.arialblack.totalrecall.data.ServerAddress
 import io.github.arialblack.totalrecall.data.Session
+import io.github.arialblack.totalrecall.share.UploadWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -99,6 +100,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     try {
                         val made = ApiClient(result.pending.server).exchangeDeviceCode(result.code, result.pending.verifier)
                         sessions.save(result.pending.server, made.token, made.user.email, made.user.name)
+                        afterSignIn()
                         _signIn.update { it.copy(busy = false) }
                     } catch (e: ApiException) {
                         _signIn.update { it.copy(busy = false, error = e.message) }
@@ -123,12 +125,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val me = ApiClient(server, clean).me()
                 sessions.save(server, clean, me.email, me.name)
+                afterSignIn()
                 _signIn.update { it.copy(busy = false, tokenDialog = false) }
             } catch (e: ApiException) {
                 val message = if (e.unauthorized) "This token is wrong or revoked" else e.message
                 _signIn.update { it.copy(busy = false, error = message) }
             }
         }
+    }
+
+    /** Memories shared while signed out are sent now */
+    private fun afterSignIn() {
+        if (container.outbox.count() > 0) UploadWorker.enqueue(getApplication())
     }
 
     /** Signing out revokes the token on the server too (when it's reachable) */

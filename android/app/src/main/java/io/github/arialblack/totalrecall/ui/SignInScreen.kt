@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -92,7 +93,7 @@ private fun AddressStep(vm: AppViewModel, ui: SignInUi) {
         isError = ui.error != null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
         keyboardActions = KeyboardActions(onGo = { vm.checkServer() }),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag("address-field"),
     )
     Button(onClick = vm::checkServer, enabled = !ui.checking, modifier = Modifier.fillMaxWidth().height(48.dp)) {
         if (ui.checking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Continue")
@@ -155,12 +156,12 @@ private fun TokenDialog(ui: SignInUi, onDismiss: () -> Unit, onSubmit: (String) 
                     isError = ui.error != null,
                     supportingText = ui.error?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("token-field"),
                 )
             }
         },
         confirmButton = {
-            Button(onClick = { onSubmit(token) }, enabled = token.isNotBlank() && !ui.busy) {
+            Button(onClick = { onSubmit(token) }, enabled = token.isNotBlank() && !ui.busy, modifier = Modifier.testTag("token-sign-in")) {
                 if (ui.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Sign in")
             }
         },

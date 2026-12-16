@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.arialblack.totalrecall.BuildConfig
 import io.github.arialblack.totalrecall.data.ServerAddress
@@ -93,7 +94,9 @@ fun SettingsScreen(session: Session, onBack: () -> Unit, onSignOut: () -> Unit) 
             title = { Text("Sign out?") },
             text = { Text("This phone stops using your account, and its token is revoked. You can sign in again any time.") },
             confirmButton = {
-                TextButton(onClick = { confirm = false; onSignOut() }) { Text("Sign out", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { confirm = false; onSignOut() }, modifier = Modifier.testTag("confirm-sign-out")) {
+                    Text("Sign out", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
         )

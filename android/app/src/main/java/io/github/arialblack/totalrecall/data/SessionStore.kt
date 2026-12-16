@@ -59,6 +59,12 @@ class SessionStore(context: Context, private val vault: TokenVault = TokenVault(
         data.edit { it[Keys.server] = server }
     }
 
+    /** Signed out and no address remembered (tests) */
+    suspend fun forgetServer() {
+        clear()
+        data.edit { it.remove(Keys.server) }
+    }
+
     /** Forgets the token; the address stays */
     suspend fun clear() {
         data.edit {
