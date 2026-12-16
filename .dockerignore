@@ -92,8 +92,9 @@ playwright.config.ts
 *.swo
 *~
 
-# Chrome extension: built and installed separately
+# Chrome extension and Android app: built and installed separately
 chrome-extension/
+android/
 
 # Scripts: not needed at runtime
 scripts/
