@@ -27,12 +27,16 @@ echo "test user: $EMAIL"
 
 cleanup() {
   # The first token may be revoked by now only if a test failed oddly; try both
+  # Page by page until none are left (a few rounds at most)
   for t in "$TOKEN" "$SIGN_OUT_TOKEN"; do
-    ids="$(curl -fsS -H "Authorization: Bearer $t" "$SERVER/api/v1/memories?limit=100" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).items.map(m=>m.id).join(" "))}catch{}})')" || ids=""
-    if [ -n "$ids" ]; then
+    deleted=0
+    for _ in $(seq 1 20); do
+      ids="$(curl -fsS -H "Authorization: Bearer $t" "$SERVER/api/v1/memories?limit=100" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).items.map(m=>m.id).join(" "))}catch{}})')" || ids=""
+      [ -n "$ids" ] || break
       for id in $ids; do curl -fsS -X DELETE -H "Authorization: Bearer $t" "$SERVER/api/v1/memories/$id" > /dev/null || true; done
-      break
-    fi
+      deleted=1
+    done
+    [ "$deleted" = 1 ] && break
   done
   (cd "$REPO" && npx tsx scripts/android-test-user.ts delete "$USER_ID") || true
   adb reverse --remove "tcp:$PORT" > /dev/null 2>&1 || true

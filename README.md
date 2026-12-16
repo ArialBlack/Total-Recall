@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>A personal memory for everything you want to keep.</b><br>
-  Save links, notes, photos, files and products in a second — from the web, your browser or Telegram —<br>
+  Save links, notes, photos, files and products in a second — from the web, your browser, your phone or Telegram —<br>
   and find them later by their words or by what they mean. Ask questions and get answers from your own memories.
 </p>
 
@@ -116,6 +116,7 @@ A responsive interface for desktop and phone, with light and dark themes.
 |---|---|
 | **Telegram bot** | Send the bot a link, a note, a photo, an album or a file — it becomes a memory and the bot replies with a link to it. Connect your chat with a one-time code from Settings. [Learn more](telegram-bot/README.md) |
 | **Chrome extension** | Save the open page with a note, or right-click to save a link, a selected quote, an image, a chosen part of an article, or a whole X / Twitter thread. [Learn more](chrome-extension/README.md) |
+| **Android app** | Share anything from any app — a link, text, photos, a file — and it's saved in the background, offline too. Browse the feed, collections and search, edit notes. Sign in through your browser. [Learn more](docs/android.md) |
 | **Personal API tokens** | Connect your own scripts and tools; each token acts as you and can be revoked any time. See the [architecture notes](docs/architecture.md). |
 | **AI providers** | Claude (Anthropic) for enrichment, photo descriptions and chat; Voyage AI for search by meaning; Tavily for web search; an optional on-premise vision model ([vision-cpu](vision-cpu/README.md)) for photos the main model declines. Every part is optional. |
 | **Google sign-in and email** | Sign in with Google or a password; "Forgot password" letters over any SMTP server. |
@@ -136,12 +137,13 @@ A responsive interface for desktop and phone, with light and dark themes.
 - [Development](docs/development.md) — local setup, Storybook, tests and project layout.
 - [Architecture](docs/architecture.md) — how it works inside, and the REST API.
 - [Telegram bot](telegram-bot/README.md) · [Chrome extension](chrome-extension/README.md) ·
-  [vision-cpu](vision-cpu/README.md)
+  [Android app](docs/android.md) · [vision-cpu](vision-cpu/README.md)
 
 ## Built with
 
 Next.js 16 and React 19 · PostgreSQL with pgvector and full-text search · Prisma · pg-boss · Auth.js ·
-Tailwind CSS · Storybook · Playwright · Claude, Voyage AI and Tavily · grammY · Florence-2
+Tailwind CSS · Storybook · Playwright · Claude, Voyage AI and Tavily · grammY · Florence-2 ·
+Kotlin and Jetpack Compose
 
 ## License
 

@@ -57,6 +57,7 @@ lib/              Auth.js setup, Prisma client, session helpers
 prisma/           schema and migrations
 e2e/              Playwright tests
 chrome-extension/ the browser extension
+android/          the Android app (Kotlin, Compose; its own Gradle project, see docs/android.md)
 telegram-bot/     the Telegram bot
 vision-cpu/       Florence-2 on CPU, the fallback for photo descriptions
 scripts/          users, migrations, database backups
