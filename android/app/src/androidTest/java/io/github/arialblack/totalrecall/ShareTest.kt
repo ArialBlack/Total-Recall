@@ -67,7 +67,7 @@ class ShareTest {
         val m = marker()
         share(text("Shopping thoughts $m: the blue one was better")).use { it.saveWith(note = "Why: $m", tags = "android, $m") }
         val memory = TestEnv.waitForMemory { it.note?.contains("Why: $m") == true }
-        assertEquals("text", memory.kind)
+        assertEquals("note", memory.kind)
         assertEquals("android", memory.source)
         assertTrue(memory.tags.toString(), memory.tags.containsAll(listOf("android", m)))
     }
@@ -81,7 +81,7 @@ class ShareTest {
             it.saveWith()
         }
         val memory = TestEnv.waitForMemory { it.url == url }
-        assertEquals("url", memory.kind)
+        assertEquals("link", memory.kind)
         assertEquals("android", memory.source)
     }
 

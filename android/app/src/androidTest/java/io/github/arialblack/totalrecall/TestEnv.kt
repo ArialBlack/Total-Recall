@@ -59,7 +59,7 @@ object TestEnv {
     )
 
     @Serializable
-    data class Image(val url: String = "")
+    data class Image(val src: String = "")
 
     @Serializable
     private data class Page(val items: List<Item>)

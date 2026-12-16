@@ -45,6 +45,67 @@ data class CollectionItem(val id: String, val name: String, val emoji: String = 
 @Serializable
 data class LinkPreview(val url: String, val title: String? = null, val description: String? = null, val siteName: String? = null, val image: String? = null)
 
+/** One photo of a memory; `src` is a path on the server (/api/v1/assets/…) */
+@Serializable
+data class MemoryImage(val src: String, val aspect: Double? = null, val caption: String? = null)
+
+/** What to do with a memory: "To watch", "Bought" */
+@Serializable
+data class Todo(val verb: String, val done: Boolean = false, val due: String? = null, val doneAt: String? = null)
+
+@Serializable
+data class Product(val price: Double? = null, val currency: String? = null, val store: String? = null, val quantity: Int? = null)
+
+@Serializable
+data class AnswerSource(val title: String, val url: String? = null, val memoryId: String? = null)
+
+/** A saved AI answer */
+@Serializable
+data class AnswerView(val question: String, val fromMemory: String, val beyond: String? = null, val sources: List<AnswerSource> = emptyList())
+
+/** A memory as ui/types.ts `Memory` (lists leave out `content`) */
+@Serializable
+data class Memory(
+    val id: String,
+    val kind: String,
+    val title: String = "",
+    val excerpt: String? = null,
+    val content: String? = null,
+    val summary: String? = null,
+    val url: String? = null,
+    /** Cover: a path on the server, or the page's own image (https://…) */
+    val image: String? = null,
+    val imageAspect: Double? = null,
+    val images: List<MemoryImage>? = null,
+    val fileName: String? = null,
+    val fileUrl: String? = null,
+    val fileSize: String? = null,
+    val createdAt: String = "",
+    val category: String? = null,
+    val tags: List<String> = emptyList(),
+    val suggestedTags: List<String> = emptyList(),
+    val collectionIds: List<String> = emptyList(),
+    val note: String? = null,
+    val status: String = "ready",
+    val error: String? = null,
+    val favorite: Boolean = false,
+    val source: String? = null,
+    val todo: Todo? = null,
+    val product: Product? = null,
+    val answer: AnswerView? = null,
+) {
+    val processing get() = status == "processing"
+    val failed get() = status == "failed"
+
+    /** "example.com" for a link */
+    val site: String?
+        get() = url?.let { runCatching { java.net.URI(it).host?.removePrefix("www.") }.getOrNull() }
+}
+
+/** GET /api/v1/memories: a page, and with counts=1 the chips' counters (kinds, all, favorites) */
+@Serializable
+data class MemoryPage(val items: List<Memory>, val nextCursor: String? = null, val counts: Map<String, Int>? = null)
+
 /** Every /api/v1 error */
 @Serializable
 data class ApiErrorBody(val error: String? = null)

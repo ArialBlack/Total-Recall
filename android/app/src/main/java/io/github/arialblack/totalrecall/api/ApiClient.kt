@@ -129,8 +129,37 @@ class ApiClient(
     suspend fun collections(): List<CollectionItem> = get("/api/v1/collections", ListSerializer(CollectionItem.serializer()))
 
     suspend fun preview(url: String): LinkPreview =
-        get("/api/v1/preview?url=" + java.net.URLEncoder.encode(url, "UTF-8"), LinkPreview.serializer())
+        get("/api/v1/preview?url=" + encode(url), LinkPreview.serializer())
+
+    /** The feed: newest first, by pages; [MemoryFilter.counts] adds the chips' counters */
+    suspend fun memories(filter: MemoryFilter, cursor: String? = null, counts: Boolean = false, limit: Int = 30): MemoryPage {
+        val query = buildList {
+            filter.kind?.let { add("kind=" + encode(it)) }
+            if (filter.favorite) add("favorite=true")
+            filter.tag?.let { add("tag=" + encode(it)) }
+            filter.collectionId?.let { add("collectionId=" + encode(it)) }
+            cursor?.let { add("cursor=" + encode(it)) }
+            if (counts) add("counts=1")
+            add("limit=$limit")
+        }
+        return get("/api/v1/memories?" + query.joinToString("&"), MemoryPage.serializer())
+    }
+
+    suspend fun memory(id: String): Memory = get("/api/v1/memories/" + encode(id), Memory.serializer())
+
+    /** Up to 4, closest in meaning first; empty until the memory is indexed */
+    suspend fun related(id: String): List<Memory> = get("/api/v1/memories/${encode(id)}/related", ListSerializer(Memory.serializer()))
+
+    private fun encode(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 }
+
+/** Which memories a list shows */
+data class MemoryFilter(
+    val kind: String? = null,
+    val favorite: Boolean = false,
+    val tag: String? = null,
+    val collectionId: String? = null,
+)
 
 /** A file to send with a new memory */
 data class UploadFile(val name: String, val mime: String, val file: File)

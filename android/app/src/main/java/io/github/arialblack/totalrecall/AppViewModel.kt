@@ -11,6 +11,7 @@ import io.github.arialblack.totalrecall.auth.BrowserSignIn
 import io.github.arialblack.totalrecall.data.ServerAddress
 import io.github.arialblack.totalrecall.data.Session
 import io.github.arialblack.totalrecall.share.UploadWorker
+import io.github.arialblack.totalrecall.ui.clearImageCaches
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -149,7 +150,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Offline or already revoked: the phone forgets the token anyway
             }
             sessions.clear()
+            clearImageCaches(getApplication())
             _signIn.update { SignInUi(address = current.server, server = current.server) }
         }
     }
+
+    /** The server no longer takes the token (revoked on the website): forget it here too */
+    fun signedOutByServer() {
+        val current = (session.value as? SessionState.SignedIn)?.session ?: return
+        viewModelScope.launch {
+            sessions.clear()
+            clearImageCaches(getApplication())
+            _signIn.update { SignInUi(address = current.server, server = current.server, error = "You were signed out — sign in again") }
+        }
+    }
+
+    /** A notification's "Saved" opens that memory (once signed in) */
+    private val _openMemory = MutableStateFlow<String?>(null)
+    val openMemory: StateFlow<String?> = _openMemory.asStateFlow()
+    fun openMemory(id: String) = _openMemory.update { id }
+    fun memoryOpened() = _openMemory.update { null }
 }

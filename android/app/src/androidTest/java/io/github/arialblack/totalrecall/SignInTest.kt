@@ -1,6 +1,7 @@
 package io.github.arialblack.totalrecall
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -52,12 +53,12 @@ class SignInTest {
             compose.onNodeWithTag("token-field").performTextClearance()
             compose.onNodeWithTag("token-field").performTextInput(TestEnv.signOutToken)
             compose.onNodeWithTag("token-sign-in").performClick()
-            compose.waitUntilAtLeastOneExists(hasText("Signed in as ${TestEnv.email}"), 15_000)
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Settings"), 15_000)
         }
 
         // Still signed in after the app is closed and opened again
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntilAtLeastOneExists(hasText("Signed in as ${TestEnv.email}"), 10_000)
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Settings"), 10_000)
             compose.onNodeWithContentDescription("Settings").performClick()
             compose.onNodeWithText(TestEnv.server).assertExists()
             compose.onNodeWithText(TestEnv.email).assertExists()
@@ -85,7 +86,7 @@ class SignInTest {
             compose.onNodeWithTag("token-field").performTextInput("tr_" + "0".repeat(40))
             compose.onNodeWithTag("token-sign-in").performClick()
             compose.waitUntilAtLeastOneExists(hasText("This token is wrong or revoked"), 15_000)
-            compose.onNodeWithText("Signed in as", substring = true).assertDoesNotExist()
+            compose.onNodeWithContentDescription("Settings").assertDoesNotExist()
         }
     }
 }
