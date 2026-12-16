@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The web app's logo: "R" with the accent dot (ui/layout/AppShell.tsx → Logo) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,34a20,20 0,1 1,0 40a20,20 0,1 1,0 -40zM54,42a12,12 0,1 0,0 24a12,12 0,1 0,0 -24z" />
+        android:fillColor="#F5F4FB"
+        android:fillType="evenOdd"
+        android:pathData="M38,34H59C66.2,34 71,38.8 71,45C71,50.2 67.8,54.2 63,55.5L72,74H61.5L53.4,56.5H47.5V74H38ZM47.5,42V48.5H58.5C60.6,48.5 62,47.2 62,45.25C62,43.3 60.6,42 58.5,42Z" />
+    <path
+        android:fillColor="#161428"
+        android:pathData="M74,24a9,9 0,1 1,0 18a9,9 0,1 1,0 -18z" />
+    <path
+        android:fillColor="#6E4CFF"
+        android:pathData="M74,27a6,6 0,1 1,0 12a6,6 0,1 1,0 -12z" />
 </vector>

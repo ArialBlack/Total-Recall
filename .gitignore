@@ -50,8 +50,8 @@ next-env.d.ts
 docker-compose.override.yml
 volumes/
 
-# Database data (bind mount of the dev Postgres)
-data/
+# Database data (bind mount of the dev Postgres); only the root folder
+/data/
 
 # Files users uploaded
 uploads/

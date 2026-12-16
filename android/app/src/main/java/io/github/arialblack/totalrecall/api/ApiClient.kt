@@ -1,0 +1,113 @@
+package io.github.arialblack.totalrecall.api
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.SerializationStrategy
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** What went wrong, in words for the person; `status` 0 — the server wasn't reached */
+class ApiException(val status: Int, message: String) : Exception(message) {
+    val unauthorized get() = status == 401
+}
+
+val ApiJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    encodeDefaults = true
+}
+
+/**
+ * Total Recall's REST API at one server, with or without a personal API token.
+ * Errors come back as [ApiException] with the server's own message.
+ */
+class ApiClient(
+    val server: String,
+    private val token: String? = null,
+    private val http: OkHttpClient = defaultHttp,
+) {
+    companion object {
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        val defaultHttp: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS)
+            .build()
+
+        const val CANT_REACH = "Can’t reach the server — check the address and your connection"
+        const val NOT_TOTAL_RECALL = "There’s no Total Recall server at this address"
+    }
+
+    fun withToken(token: String) = ApiClient(server, token, http)
+
+    suspend fun <T> request(method: String, path: String, body: RequestBody?, out: DeserializationStrategy<T>?): T? =
+        withContext(Dispatchers.IO) {
+            val builder = Request.Builder().url(server + path).method(method, body).header("Accept", "application/json")
+            token?.let { builder.header("Authorization", "Bearer $it") }
+            val response = try {
+                http.newCall(builder.build()).execute()
+            } catch (e: IOException) {
+                throw ApiException(0, CANT_REACH)
+            }
+            response.use { res ->
+                val text = res.body.string()
+                if (!res.isSuccessful) throw ApiException(res.code, errorMessage(res.code, text))
+                if (out == null || text.isEmpty()) return@withContext null
+                try {
+                    ApiJson.decodeFromString(out, text)
+                } catch (e: SerializationException) {
+                    throw ApiException(res.code, NOT_TOTAL_RECALL)
+                } catch (e: IllegalArgumentException) {
+                    throw ApiException(res.code, NOT_TOTAL_RECALL)
+                }
+            }
+        }
+
+    private fun errorMessage(code: Int, text: String): String {
+        val fromServer = runCatching { ApiJson.decodeFromString(ApiErrorBody.serializer(), text).error }.getOrNull()
+        return when {
+            code == 401 && token != null -> "You were signed out — sign in again"
+            !fromServer.isNullOrBlank() -> fromServer
+            code == 404 -> NOT_TOTAL_RECALL
+            else -> "The server answered $code"
+        }
+    }
+
+    suspend fun <T> get(path: String, out: DeserializationStrategy<T>): T = request("GET", path, null, out)!!
+
+    suspend fun <B, T> post(path: String, body: B, inp: SerializationStrategy<B>, out: DeserializationStrategy<T>): T =
+        request("POST", path, ApiJson.encodeToString(inp, body).toRequestBody(JSON), out)!!
+
+    suspend fun delete(path: String) {
+        request<Unit>("DELETE", path, null, null)
+    }
+
+    /* ───────── Endpoints ───────── */
+
+    /** Is this a Total Recall server that is up? */
+    suspend fun checkServer() {
+        val health = try {
+            get("/api/health", Health.serializer())
+        } catch (e: ApiException) {
+            throw if (e.status == 0) e else ApiException(e.status, NOT_TOTAL_RECALL)
+        }
+        if (health.status != "ok" || health.services["application"] != "running") throw ApiException(200, NOT_TOTAL_RECALL)
+    }
+
+    suspend fun me(): Me = get("/api/v1/me", Me.serializer())
+
+    suspend fun exchangeDeviceCode(code: String, verifier: String): DeviceToken =
+        post("/api/v1/auth/device", DeviceExchange(code, verifier), DeviceExchange.serializer(), DeviceToken.serializer())
+
+    /** The token signs itself out */
+    suspend fun revokeCurrentToken() = delete("/api/v1/tokens/current")
+}
