@@ -17,11 +17,13 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +67,7 @@ fun FeedScreen(
     subtitle: String? = null,
     emptyText: String? = null,
     onSettings: (() -> Unit)? = null,
+    onNew: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     onSignedOut: () -> Unit = {},
 ) {
@@ -93,6 +96,11 @@ fun FeedScreen(
                     onSettings?.let { IconButton(onClick = it) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") } }
                 },
             )
+        },
+        floatingActionButton = {
+            onNew?.let {
+                FloatingActionButton(onClick = it) { Icon(Icons.Outlined.Add, contentDescription = "New note") }
+            }
         },
     ) { padding ->
         PullToRefreshBox(isRefreshing = ui.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {

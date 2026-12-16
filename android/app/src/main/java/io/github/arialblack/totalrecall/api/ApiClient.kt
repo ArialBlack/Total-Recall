@@ -177,6 +177,12 @@ class ApiClient(
 
     suspend fun memory(id: String): Memory = get("/api/v1/memories/" + encode(id), Memory.serializer())
 
+    suspend fun updateMemory(id: String, patch: MemoryPatch): Memory =
+        request("PATCH", "/api/v1/memories/" + encode(id), ApiJson.encodeToString(MemoryPatch.serializer(), patch).toRequestBody(JSON), Memory.serializer())!!
+
+    /** Gone with its files */
+    suspend fun deleteMemory(id: String) = delete("/api/v1/memories/" + encode(id))
+
     /** Up to 4, closest in meaning first; empty until the memory is indexed */
     suspend fun related(id: String): List<Memory> = get("/api/v1/memories/${encode(id)}/related", ListSerializer(Memory.serializer()))
 

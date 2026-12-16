@@ -6,6 +6,8 @@ import io.github.arialblack.totalrecall.api.ApiClient
 import io.github.arialblack.totalrecall.api.ApiException
 import io.github.arialblack.totalrecall.api.Memory
 import io.github.arialblack.totalrecall.api.MemoryFilter
+import io.github.arialblack.totalrecall.data.MemoryEvent
+import io.github.arialblack.totalrecall.data.MemoryEvents
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +43,17 @@ class FeedViewModel(private val api: ApiClient, private val base: MemoryFilter =
 
     init {
         load()
+        // Edited, deleted or new here: at once on screen, then the list and counters from the server
+        viewModelScope.launch {
+            MemoryEvents.flow.collect { event ->
+                when (event) {
+                    is MemoryEvent.Changed -> _ui.update { s -> s.copy(items = s.items.map { if (it.id == event.memory.id) event.memory else it }) }
+                    is MemoryEvent.Deleted -> _ui.update { s -> s.copy(items = s.items.filter { it.id != event.id }) }
+                    is MemoryEvent.Created -> Unit
+                }
+                load()
+            }
+        }
     }
 
     /** A chip: a kind, "favorites", or null for everything */

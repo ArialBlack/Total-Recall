@@ -28,6 +28,17 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.remember
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Folder
@@ -99,22 +110,62 @@ fun MemoryScreen(
     onOpen: (String) -> Unit,
     onTag: (String) -> Unit,
     onCollection: (CollectionItem) -> Unit = {},
+    onEdit: () -> Unit = {},
+    onEditText: () -> Unit = {},
     onSignedOut: () -> Unit = {},
 ) {
     val vm: MemoryViewModel = viewModel(key = "memory:$id", factory = viewModelFactory { initializer { MemoryViewModel(session.api, id) } })
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    var menu by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(ui.signedOut) { if (ui.signedOut) onSignedOut() }
+    LaunchedEffect(ui.deleted) { if (ui.deleted) onBack() }
+    LaunchedEffect(ui.problem) {
+        ui.problem?.let {
+            snackbar.showSnackbar(it)
+            vm.problemShown()
+        }
+    }
+    val openPage: (String) -> Unit = { url ->
+        vm.markRead()
+        openLink(context, Uri.parse(url))
+    }
     val onLink: (Uri) -> Unit = { uri -> session.memoryIdOf(uri)?.let(onOpen) ?: openLink(context, uri) }
+    val memory = ui.memory
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {},
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
                 actions = {
-                    ui.memory?.url?.let { url ->
-                        IconButton(onClick = { openLink(context, Uri.parse(url)) }) {
-                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open the page")
+                    if (memory != null) {
+                        memory.url?.let { url ->
+                            IconButton(onClick = { openPage(url) }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open the page") }
+                        }
+                        IconButton(onClick = vm::toggleFavorite) {
+                            if (memory.favorite) Icon(Icons.Filled.Star, contentDescription = "Remove from favorites", tint = Color(0xFFF5B301))
+                            else Icon(Icons.Outlined.StarOutline, contentDescription = "Add to favorites")
+                        }
+                        IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "Edit") }
+                        Box {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                if (memory.answer == null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Edit text") },
+                                        leadingIcon = { Icon(Icons.Outlined.EditNote, contentDescription = null) },
+                                        onClick = { menu = false; onEditText() },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                    onClick = { menu = false; confirmDelete = true },
+                                )
+                            }
                         }
                     }
                 },
@@ -122,13 +173,25 @@ fun MemoryScreen(
         },
     ) { padding ->
         PullToRefreshBox(isRefreshing = ui.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {
-            val memory = ui.memory
             when {
-                memory != null -> Content(session, memory, ui, onLink, onOpen, onTag, onCollection)
+                memory != null -> Content(session, memory, ui, onLink, openPage, onOpen, onTag, onCollection, onEditText)
                 ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { Problem(ui.error.orEmpty(), onRetry = vm::retry) }
             }
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this memory?") },
+            text = { Text("It’s deleted with its photos and files, on every device. This can’t be undone.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; vm.delete() }, enabled = !ui.deleting, modifier = Modifier.testTag("confirm-delete")) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
     }
 }
 
@@ -139,9 +202,11 @@ private fun Content(
     memory: Memory,
     ui: MemoryUi,
     onLink: (Uri) -> Unit,
+    openPage: (String) -> Unit,
     onOpen: (String) -> Unit,
     onTag: (String) -> Unit,
     onCollection: (CollectionItem) -> Unit,
+    onEditText: () -> Unit,
 ) {
     val context = LocalContext.current
     var viewer by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -162,7 +227,7 @@ private fun Content(
             Text(memory.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             memory.url?.let { url ->
                 AssistChip(
-                    onClick = { openLink(context, Uri.parse(url)) },
+                    onClick = { openPage(url) },
                     label = { Text(memory.site ?: url, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 )
@@ -192,9 +257,22 @@ private fun Content(
                     }
                 }
             }
-            if (memory.answer == null) memory.content?.takeIf { it.isNotBlank() }?.let { html ->
+            if (memory.answer == null) {
+                val html = memory.content?.takeIf { it.isNotBlank() }
                 HorizontalDivider()
-                HtmlView(session, html, onLink, Modifier.fillMaxWidth().testTag("content"))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (memory.kind == "image") "Description" else "Content",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onEditText) {
+                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(if (html == null) "Write" else "Edit text", Modifier.padding(start = 6.dp))
+                    }
+                }
+                html?.let { HtmlView(session, it, onLink, Modifier.fillMaxWidth().testTag("content")) }
             }
             if (memory.tags.isNotEmpty() || memory.suggestedTags.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -35,6 +35,25 @@ data class NewMemory(
     val note: String? = null,
     val collectionIds: List<String>? = null,
     val tags: List<String>? = null,
+    /** A note's body as HTML (instead of `text`) */
+    val content: String? = null,
+)
+
+/**
+ * PATCH /api/v1/memories/:id — only the fields set are changed. Lists replace the whole set:
+ * `tags` are the accepted ones (a suggested tag listed here is accepted).
+ */
+@Serializable
+data class MemoryPatch(
+    val title: String? = null,
+    val content: String? = null,
+    val note: String? = null,
+    val favorite: Boolean? = null,
+    val tags: List<String>? = null,
+    val rejectSuggestedTags: List<String>? = null,
+    val collectionIds: List<String>? = null,
+    /** The link was opened ("Unread links") */
+    val read: Boolean? = null,
 )
 
 /** GET /api/v1/collections[?covers=1] (covers — up to 4 pictures) */

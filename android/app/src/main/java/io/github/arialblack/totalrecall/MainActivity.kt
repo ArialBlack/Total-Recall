@@ -28,6 +28,9 @@ import androidx.navigation.navArgument
 import io.github.arialblack.totalrecall.api.CollectionItem
 import io.github.arialblack.totalrecall.api.MemoryFilter
 import io.github.arialblack.totalrecall.ui.collections.CollectionsScreen
+import io.github.arialblack.totalrecall.ui.edit.EditMemoryScreen
+import io.github.arialblack.totalrecall.ui.edit.EditTextScreen
+import io.github.arialblack.totalrecall.ui.edit.NewNoteScreen
 import io.github.arialblack.totalrecall.ui.search.SearchScreen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
@@ -143,7 +146,7 @@ private fun SignedIn(session: Session, vm: AppViewModel) {
     ) { padding ->
         NavHost(nav, startDestination = "feed", modifier = Modifier.padding(bottom = padding.calculateBottomPadding()).consumeWindowInsets(padding)) {
             composable("feed") {
-                FeedScreen(session, onOpen = open, onSettings = { nav.navigate("settings") }, onSignedOut = signedOut)
+                FeedScreen(session, onOpen = open, onSettings = { nav.navigate("settings") }, onNew = { nav.navigate("new-note") }, onSignedOut = signedOut)
             }
             composable("collections") {
                 CollectionsScreen(session, onCollection = openCollection, onSmart = { s -> nav.navigate("smart/" + Uri.encode(s.id) + "?title=" + Uri.encode(s.title)) }, onSignedOut = signedOut)
@@ -151,7 +154,31 @@ private fun SignedIn(session: Session, vm: AppViewModel) {
             composable("search") { SearchScreen(session, onOpen = open, onSignedOut = signedOut) }
             composable("memory/{id}") { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
-                MemoryScreen(session, id, onBack = back, onOpen = open, onTag = openTag, onCollection = openCollection, onSignedOut = signedOut)
+                MemoryScreen(
+                    session,
+                    id,
+                    onBack = back,
+                    onOpen = open,
+                    onTag = openTag,
+                    onCollection = openCollection,
+                    onEdit = { nav.navigate("memory/" + Uri.encode(id) + "/edit") },
+                    onEditText = { nav.navigate("memory/" + Uri.encode(id) + "/text") },
+                    onSignedOut = signedOut,
+                )
+            }
+            composable("memory/{id}/edit") { entry ->
+                EditMemoryScreen(session, entry.arguments?.getString("id").orEmpty(), onDone = back, onSignedOut = signedOut)
+            }
+            composable("memory/{id}/text") { entry ->
+                EditTextScreen(session, entry.arguments?.getString("id").orEmpty(), onDone = back, onSignedOut = signedOut)
+            }
+            composable("new-note") {
+                NewNoteScreen(
+                    session,
+                    // The new note's page takes the editor's place
+                    onCreated = { id -> nav.navigate("memory/" + Uri.encode(id)) { popUpTo("new-note") { inclusive = true } } },
+                    onClose = back,
+                )
             }
             composable("tag/{tag}") { entry ->
                 val tag = entry.arguments?.getString("tag").orEmpty()
