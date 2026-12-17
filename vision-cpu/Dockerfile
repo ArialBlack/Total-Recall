@@ -19,6 +19,11 @@ ENV HF_HUB_OFFLINE=1
 
 COPY app.py .
 
+# Not root: the code and the models stay read-only to the service
+RUN useradd --system --uid 1001 --no-create-home vision
+USER vision
+ENV HOME=/tmp
+
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 CMD curl -fsS http://localhost:8080/health > /dev/null || exit 1
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
