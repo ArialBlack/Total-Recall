@@ -83,6 +83,8 @@ export function ResetPasswordScreen({ action, token, loading, error, invalid }: 
   if (invalid) {
     return (
       <AuthLayout title="This link doesn’t work" subtitle="It was already used, or more than an hour has passed. Ask for a new one.">
+        {/* ui/ has no Next router (it runs in Storybook too) */}
+        {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
         <Button size="lg" block className="mt-8" onClick={() => (window.location.href = '/forgot-password')}>
           Get a new link
         </Button>

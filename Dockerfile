@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 # Base stage
-FROM node:22.22-alpine AS base
+# The current LTS line without a pinned minor: every rebuild takes its latest security release
+FROM node:24-alpine AS base
 WORKDIR /app
 # Prisma picks its engine by the OpenSSL it finds when installing / generating: without it, the
 # engine for OpenSSL 1.1, which this Alpine doesn't have
-RUN apk add --no-cache openssl
+RUN apk upgrade --no-cache && apk add --no-cache openssl
 
 # Dependencies stage
 FROM base AS deps
@@ -31,7 +32,6 @@ RUN npm run build
 
 # Production stage: the Next.js server (pages, API and the pg-boss job workers in one process)
 FROM base AS production
-RUN apk add --no-cache curl
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -45,13 +45,14 @@ COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
 
-# Copy Next.js build output (standalone mode includes everything needed)
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# Copy Next.js build output (standalone mode includes everything needed). The code stays owned by
+# root: the server's user can read it but not change it
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
 
-# Uploaded files: mount a volume here
+# Uploaded files (mount a volume here) and Next's cache are the only places the server writes
 ENV UPLOAD_DIR=/app/uploads
-RUN mkdir -p /app/uploads && chown -R nextjs:nodejs /app/uploads
+RUN mkdir -p /app/uploads /app/.next/cache && chown -R nextjs:nodejs /app/uploads /app/.next/cache
 
 COPY --chmod=755 <<'EOF' /app/start.sh
 #!/bin/sh
@@ -66,5 +67,5 @@ USER nextjs
 EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD curl -fsS http://localhost:3000/api/health > /dev/null || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["node", "-e", "fetch('http://localhost:3000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["/app/start.sh"]

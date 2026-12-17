@@ -165,6 +165,8 @@ test('ten wrong passwords lock the email for 15 minutes', async ({ page }) => {
     const answered = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/login');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await answered;
+    // React resets the form once the answer is shown: the next fill must come after it
+    await expect(page.locator('input[name="password"]')).toHaveValue('');
   };
   await page.goto('/login');
   for (let i = 1; i < 10; i++) {

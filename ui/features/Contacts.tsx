@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Check, Search, Smartphone, UserPlus, Users } from 'lucide-react';
 import type { Contact } from '../types';
 import { cn } from '../lib/cn';
@@ -125,12 +125,15 @@ export function ContactPicker({
   const [created, setCreated] = useState<Contact[]>([]);
   // Each opening starts from the current recipients
   const initialKey = initial.join(',');
-  useEffect(() => {
-    if (!open) return;
-    setPicked(initialKey ? initialKey.split(',') : []);
-    setQuery('');
-    setError(null);
-  }, [open, initialKey]);
+  const [shown, setShown] = useState({ open, initialKey });
+  if (shown.open !== open || shown.initialKey !== initialKey) {
+    setShown({ open, initialKey });
+    if (open) {
+      setPicked(initialKey ? initialKey.split(',') : []);
+      setQuery('');
+      setError(null);
+    }
+  }
 
   const all = [...contacts, ...created.filter((c) => !contacts.some((x) => x.id === c.id))];
   const q = query.trim().toLowerCase();

@@ -451,30 +451,38 @@ function AddMemoriesDialog({
   const { memories: loader, reportError } = useAppActions();
   const [items, setItems] = useState<Memory[]>(demo);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(open && !!loader);
   const [picked, setPicked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const load = async (from: string | null) => {
+  // The caller shows the loading state
+  const load = (from: string | null) => {
     if (!loader) return;
-    setLoading(true);
-    try {
-      const page = await loader.list({ notInCollectionId: collectionId }, from);
-      setItems((x) => (from ? [...x, ...page.items] : page.items));
-      setCursor(page.nextCursor);
-    } catch (e) {
-      reportError?.(e instanceof Error ? e.message : 'Could not load memories');
-    } finally {
-      setLoading(false);
-    }
+    loader
+      .list({ notInCollectionId: collectionId }, from)
+      .then(
+        (page) => {
+          setItems((x) => (from ? [...x, ...page.items] : page.items));
+          setCursor(page.nextCursor);
+        },
+        (e) => reportError?.(e instanceof Error ? e.message : 'Could not load memories'),
+      )
+      .finally(() => setLoading(false));
   };
+  // Each opening starts afresh
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setPicked([]);
+      setQuery('');
+      setSaving(false);
+      setLoading(!!loader);
+    }
+  }
   useEffect(() => {
-    if (!open) return;
-    setPicked([]);
-    setQuery('');
-    setSaving(false);
-    void load(null);
+    if (open) load(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -523,7 +531,7 @@ function AddMemoriesDialog({
         ))}
         {cursor && (
           <div className="flex justify-center pt-2">
-            <Button size="sm" variant="ghost" disabled={loading} onClick={() => load(cursor)}>
+            <Button size="sm" variant="ghost" disabled={loading} onClick={() => (setLoading(true), load(cursor))}>
               {loading ? 'Loading…' : 'Show more'}
             </Button>
           </div>

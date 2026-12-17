@@ -718,13 +718,17 @@ function PasswordDialog({ open, hasPassword, onClose, onDone }: { open: boolean;
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setCurrent('');
-    setPassword('');
-    setConfirm('');
-    setError(undefined);
-  }, [open]);
+  // Each opening starts with empty fields
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setCurrent('');
+      setPassword('');
+      setConfirm('');
+      setError(undefined);
+    }
+  }
 
   const submit = async () => {
     if (password !== confirm) return setError('The two new passwords differ');

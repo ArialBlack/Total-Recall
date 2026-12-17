@@ -164,6 +164,8 @@ export function accountApi(onChange: () => void): AccountActions {
     changePassword: (input) => withReason(api<Profile>('/me/password', { method: 'POST', body: JSON.stringify(input) })),
     deleteAccount: async (input) => {
       await withReason(api<void>('/me', { method: 'DELETE', body: JSON.stringify(input) }));
+      // A full load on purpose: nothing of the deleted account stays in the page's memory
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign('/login?notice=account-deleted');
     },
   };

@@ -356,9 +356,13 @@ function SearchContent({
   };
 
   // The search the page is for (⌘K, a link, a search typed here): a recent search
+  const [listed, setListed] = useState<string>();
+  if (search && pageQuery && listed !== pageQuery) {
+    setListed(pageQuery);
+    setRecent((r) => [pageQuery, ...r.filter((x) => x.toLowerCase() !== pageQuery.toLowerCase())].slice(0, 8));
+  }
   useEffect(() => {
     if (!search || !pageQuery) return;
-    setRecent((r) => [pageQuery, ...r.filter((x) => x.toLowerCase() !== pageQuery.toLowerCase())].slice(0, 8));
     search.remember(pageQuery).catch(() => undefined);
   }, [search, pageQuery]);
 
