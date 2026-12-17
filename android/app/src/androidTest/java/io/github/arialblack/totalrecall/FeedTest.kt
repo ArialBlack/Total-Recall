@@ -59,7 +59,9 @@ class FeedTest {
 
     private fun waitFor(text: String, timeout: Long = 15_000) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), timeout)
 
-    private fun card(title: String) = compose.onNodeWithTag("feed").performScrollToNode(hasText(title))
+    /** Scrolls the feed to the card, trying again while the feed is still loading (an empty list has nothing to scroll to) */
+    private fun card(title: String) =
+        compose.waitUntil(15_000) { runCatching { compose.onNodeWithTag("feed").performScrollToNode(hasText(title)) }.isSuccess }
 
     @Test fun feedChipsMemoryAndTag() {
         ActivityScenario.launch(MainActivity::class.java).use {

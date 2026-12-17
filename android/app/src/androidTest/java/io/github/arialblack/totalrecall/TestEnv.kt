@@ -8,6 +8,7 @@ import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
 import io.github.arialblack.totalrecall.api.ApiClient
+import io.github.arialblack.totalrecall.api.ApiException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -64,8 +65,22 @@ object TestEnv {
     @Serializable
     private data class Page(val items: List<Item>)
 
+    /**
+     * The user's memories. The app and the tests share one token, and the server allows a token
+     * 120 requests a minute: on "too many" this waits and asks again.
+     */
     fun memories(): List<Item> = runBlocking {
-        api.get("/api/v1/memories?limit=100", Page.serializer()).items
+        var attempt = 0
+        var items: List<Item>? = null
+        while (items == null) {
+            try {
+                items = api.get("/api/v1/memories?limit=100", Page.serializer()).items
+            } catch (e: ApiException) {
+                if (e.status != 429 || ++attempt > 6) throw e
+                delay(10_000)
+            }
+        }
+        items
     }
 
     /** Waits until the server has a memory that matches (the upload runs in the background) */
@@ -74,7 +89,8 @@ object TestEnv {
         var found = memories().firstOrNull(match)
         while (found == null) {
             if (System.currentTimeMillis() > until) error("No such memory on the server after ${timeoutMs / 1000}s")
-            delay(500)
+            // Not too often: each look is a request against the token's limit
+            delay(1_500)
             found = memories().firstOrNull(match)
         }
         found

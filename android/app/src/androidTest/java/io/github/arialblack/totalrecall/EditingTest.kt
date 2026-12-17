@@ -1,8 +1,6 @@
 package io.github.arialblack.totalrecall
 
 import android.content.Intent
-import android.view.View
-import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
@@ -22,6 +20,7 @@ import io.github.arialblack.totalrecall.api.ApiException
 import io.github.arialblack.totalrecall.api.Memory
 import io.github.arialblack.totalrecall.api.NewMemory
 import io.github.arialblack.totalrecall.share.Notifications
+import io.github.arialblack.totalrecall.ui.edit.currentEditorView
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,23 +58,20 @@ class EditingTest {
 
     private fun waitFor(text: String, timeout: Long = 15_000) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), timeout)
 
-    /** The editor's WebView, once its page is ready */
+    /**
+     * The editor's WebView, once its page is ready. The editor hands it over itself: newer Compose
+     * doesn't list an AndroidView's view among the children in the activity's view tree.
+     */
+    @Suppress("UnusedReceiverParameter")
     private fun ActivityScenario<MainActivity>.editor(): WebView {
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor"), 15_000)
         val until = System.currentTimeMillis() + 15_000
         while (System.currentTimeMillis() < until) {
-            var found: WebView? = null
-            onActivity { found = find(it.window.decorView) }
-            val view = found
+            val view = currentEditorView?.get()
             if (view != null && js(view, "typeof tr") == "\"object\"") return view
             Thread.sleep(200)
         }
         error("The editor didn't open")
-    }
-
-    private fun find(v: View): WebView? = when (v) {
-        is WebView -> v
-        is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
-        else -> null
     }
 
     private fun js(view: WebView, script: String): String? {
@@ -102,7 +98,7 @@ class EditingTest {
             // Back on the memory, already changed
             waitFor("Why: $m")
             compose.onNodeWithText("Edited $m").assertExists()
-            compose.onNodeWithContentDescription("Remove from favorites").assertExists()
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Remove from favorites"), 5_000)
         }
         val saved = memory()
         assertEquals("Edited $m", saved.title)

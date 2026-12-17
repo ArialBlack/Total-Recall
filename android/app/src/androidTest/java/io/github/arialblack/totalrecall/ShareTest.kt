@@ -4,15 +4,20 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import io.github.arialblack.totalrecall.share.ShareActivity
 import io.github.arialblack.totalrecall.share.UploadWorker
 import org.junit.Assert.assertEquals
@@ -49,15 +54,33 @@ class ShareTest {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
+    /** Back closes the keyboard when it is up (and only then: otherwise it would close the sheet) */
+    private fun hideKeyboard() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        repeat(3) {
+            if (!device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) return
+            device.pressBack()
+            Thread.sleep(300)
+            compose.waitForIdle()
+        }
+    }
+
     /** Types a note and tags, taps Save, and waits for the sheet to close */
     private fun ActivityScenario<ShareActivity>.saveWith(note: String? = null, tags: String? = null) {
         compose.waitUntilAtLeastOneExists(hasText("Save to Total Recall"), 10_000)
         note?.let { compose.onNodeWithTag("share-note").performTextInput(it) }
         tags?.let { compose.onNodeWithTag("share-tags").performTextInput(it) }
-        compose.onNodeWithTag("share-save").performClick()
+        // Save is off until what was shared has been read (a link's page, the files)
+        compose.waitUntilAtLeastOneExists(hasTestTag("share-save") and isEnabled(), 15_000)
+        // The keyboard would cover Save, and the tap would land on the keyboard
+        hideKeyboard()
+        compose.onNodeWithTag("share-save").performScrollTo().performClick()
+        // Lets the composition's effects run: one of them closes the sheet once the memory is in the outbox
+        compose.waitForIdle()
         val until = System.currentTimeMillis() + 10_000
         while (state != Lifecycle.State.DESTROYED) {
             check(System.currentTimeMillis() < until) { "The sheet didn't close after Save" }
+            compose.waitForIdle()
             Thread.sleep(100)
         }
     }

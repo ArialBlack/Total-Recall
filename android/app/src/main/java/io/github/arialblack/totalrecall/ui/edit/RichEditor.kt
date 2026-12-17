@@ -7,6 +7,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,11 +50,16 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.security.SecureRandom
 import kotlin.coroutines.resume
 
 /** The editor's page has its own origin: nothing of the server's site runs here */
 private const val ORIGIN = "https://editor.totalrecall.invalid"
+
+/** The editor's WebView, for instrumented tests: Compose doesn't always show it in the view tree */
+@VisibleForTesting
+internal var currentEditorView: WeakReference<WebView>? = null
 
 /** Talks to the editor page: formatting, the HTML out, whether anything changed */
 class EditorController {
@@ -141,6 +147,7 @@ fun RichEditor(session: Session, html: String, controller: EditorController, pla
                     }
                 }
                 controller.view = this
+                currentEditorView = WeakReference(this)
             }
         },
         update = { view ->
@@ -150,7 +157,10 @@ fun RichEditor(session: Session, html: String, controller: EditorController, pla
                 view.loadDataWithBaseURL("$ORIGIN/", page, "text/html", "utf-8", null)
             }
         },
-        onRelease = { controller.view = null },
+        onRelease = { view ->
+            controller.view = null
+            if (currentEditorView?.get() === view) currentEditorView = null
+        },
     )
 }
 

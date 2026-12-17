@@ -51,11 +51,15 @@ class BrowseTest {
 
     private fun waitFor(text: String, timeout: Long = 15_000) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), timeout)
 
+    /** Scrolls a list to the text, trying again while the list is still loading (an empty list has nothing to scroll to) */
+    private fun scrollTo(list: String, text: String) =
+        compose.waitUntil(15_000) { runCatching { compose.onNodeWithTag(list).performScrollToNode(hasText(text)) }.isSuccess }
+
     @Test fun collectionsAndSmartCollections() {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor(inside)
             compose.onNodeWithText("Collections").performClick()
-            compose.onNodeWithTag("collections").performScrollToNode(hasText("🧳 $trip"))
+            scrollTo("collections", "🧳 $trip")
             compose.onNodeWithText("🧳 $trip").performClick()
 
             // The collection's feed: only what is in it
@@ -76,7 +80,7 @@ class BrowseTest {
             compose.onNodeWithText("Collections").performClick()
             waitFor("Unsorted")
             compose.onNodeWithText("Unsorted").performClick()
-            compose.onNodeWithTag("feed").performScrollToNode(hasText(outside))
+            scrollTo("feed", outside)
             compose.onNodeWithText(inside).assertDoesNotExist()
             compose.onNodeWithContentDescription("Back").performClick()
             waitFor("Your collections")

@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -144,7 +145,9 @@ private fun SignedIn(session: Session, vm: AppViewModel) {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "feed", modifier = Modifier.padding(bottom = padding.calculateBottomPadding()).consumeWindowInsets(padding)) {
+        // Only the bottom is taken here: each screen's own top bar keeps the status bar's inset
+        val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
+        NavHost(nav, startDestination = "feed", modifier = Modifier.padding(bottom).consumeWindowInsets(bottom)) {
             composable("feed") {
                 FeedScreen(session, onOpen = open, onSettings = { nav.navigate("settings") }, onNew = { nav.navigate("new-note") }, onSignedOut = signedOut)
             }
