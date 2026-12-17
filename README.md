@@ -15,6 +15,10 @@
 
 ![The feed](docs/screenshots/feed.png)
 
+> **This is Total Recall 2** — a large refactoring of the first version. The backend is rewritten around a
+> REST API and a job queue, vectors moved from Qdrant into PostgreSQL (pgvector), the interface is redesigned,
+> and there is a new Android app.
+
 ## Why Total Recall
 
 Bookmarks get lost, screenshots pile up in the camera roll, notes end up in five different apps. Total
@@ -44,8 +48,10 @@ fast, private archive with full-text search.
 
 ### Find it again
 
-- **Search by meaning and by words at once.** "car" finds a note about an automobile; "running" finds
-  "run". Russian and English word forms are understood. Results show the matching passage and a match score.
+- **Search by meaning and by words at once.** Vector search (Voyage AI embeddings in pgvector) and
+  PostgreSQL full-text search run together and are merged into one ranking. "car" finds a note about an
+  automobile; "running" finds "run". Russian and English word forms are understood. Results show the
+  matching passage and a match score.
 - **Answer from your memory.** When your search reads like a question, an answer appears above the results,
   with numbered links to the memories it came from — and a separate *Beyond your memory* part from general
   knowledge and the web, clearly kept apart.
@@ -100,7 +106,7 @@ what's in them.
 
 ### Works everywhere, day and night
 
-A responsive interface for desktop and phone, with light and dark themes.
+A responsive interface for desktop and phone, with light, dark and system themes.
 
 <p align="center">
   <img src="docs/screenshots/mobile-feed.png" width="24%" alt="Feed on a phone">
@@ -116,12 +122,27 @@ A responsive interface for desktop and phone, with light and dark themes.
 |---|---|
 | **Telegram bot** | Send the bot a link, a note, a photo, an album or a file — it becomes a memory and the bot replies with a link to it. Connect your chat with a one-time code from Settings. [Learn more](telegram-bot/README.md) |
 | **Chrome extension** | Save the open page with a note, or right-click to save a link, a selected quote, an image, a chosen part of an article, or a whole X / Twitter thread. [Learn more](chrome-extension/README.md) |
-| **Android app** | Share anything from any app — a link, text, photos, a file — and it's saved in the background, offline too. Browse the feed, collections and search, edit notes. Sign in through your browser. [Learn more](docs/android.md) |
+| **Android app** | Share anything from any app — a link, text, photos, a file — and it's saved in the background, offline too. Browse the feed, collections and search, edit notes. Sign in through your browser. [Learn more](docs/android.md) — and see [the note below](#a-note-on-the-android-app). |
 | **Personal API tokens** | Connect your own scripts and tools; each token acts as you and can be revoked any time. See the [architecture notes](docs/architecture.md). |
-| **AI providers** | Claude (Anthropic) for enrichment, photo descriptions and chat; Voyage AI for search by meaning; Tavily for web search; an optional on-premise vision model ([vision-cpu](vision-cpu/README.md)) for photos the main model declines. Every part is optional. |
+| **AI providers** | Claude (Anthropic) for enrichment, photo descriptions and chat; Voyage AI for search by meaning; Tavily for web search; an optional on-premise vision service ([vision-cpu](vision-cpu/README.md): Florence-2 for descriptions and NudeNet for nudity detection, on the CPU) for photos the main model declines. Every part is optional. |
 | **Google sign-in and email** | Sign in with Google or a password; "Forgot password" letters over any SMTP server. Private by default: sign-up for anyone is one setting away ([how](docs/self-hosting.md#sign-up)). |
 
 ![Integrations in Settings](docs/screenshots/settings-integrations.png)
+
+### A note on the Android app
+
+To be upfront: the author is a full-stack web developer, not a Kotlin developer. The Android app was
+**vibe-coded** — written with an AI assistant. It has instrumented tests that run on a real phone, and it
+works, but its code hasn't been reviewed by an experienced Android developer. Issues and pull requests are
+very welcome.
+
+## Quality
+
+- **Playwright end-to-end tests** — about 160 tests that drive the real app in a browser, each with its own
+  user, also run against the production Docker image. Every feature comes with its tests.
+- **Storybook** — every screen and component in light and dark, on desktop and phone, and in three visual
+  styles (Modern, Gradient and Glass Air — the app uses Glass Air).
+- **Android instrumented tests** on a connected phone, against a local server.
 
 ## Your data
 
@@ -142,7 +163,7 @@ A responsive interface for desktop and phone, with light and dark themes.
 ## Built with
 
 Next.js 16 and React 19 · PostgreSQL with pgvector and full-text search · Prisma · pg-boss · Auth.js ·
-Tailwind CSS · Storybook · Playwright · Claude, Voyage AI and Tavily · grammY · Florence-2 ·
+Tailwind CSS · Storybook · Playwright · Claude, Voyage AI and Tavily · grammY · Florence-2 and NudeNet ·
 Kotlin and Jetpack Compose
 
 ## License

@@ -2,6 +2,10 @@
 
 A native app (Kotlin, Jetpack Compose) for your own Total Recall server. It lives in [`android/`](../android).
 
+> **Honestly:** the author is a full-stack web developer, not a Kotlin developer, and this app was
+> vibe-coded with an AI assistant. It is tested on a real phone and works, but its code hasn't been reviewed
+> by an experienced Android developer. Issues and pull requests are welcome.
+
 - **Share from any app** — a link from the browser, text, up to 20 photos at once, or a file (PDF, a
   document). A sheet opens over the app you're in: add a note, collections and tags, tap **Save**, and it's
   sent in the background — offline too, it goes once you're back online.
