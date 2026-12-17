@@ -21,6 +21,7 @@ export default defineConfig([
     'next-env.d.ts',
     'chrome-extension/dist/**',
     'telegram-bot/dist/**',
+    'android/**/build/**',
     // Test output, data and uploads
     'playwright-report/**',
     'test-results/**',
