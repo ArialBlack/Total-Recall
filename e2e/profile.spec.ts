@@ -102,6 +102,8 @@ test('Appearance: the default feed view is saved, the theme shows what is chosen
 });
 
 test('changing the password signs out other devices, not this one', async ({ browser }) => {
+  // Four sign-ins and four password checks: slow on a busy machine
+  test.setTimeout(60_000);
   const user = await createUser();
   const here = await signedIn(browser, user);
   const other = await signedIn(browser, user, '/');

@@ -6,7 +6,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from './prisma';
 import { authConfig } from './auth.config';
-import { REGISTRATION_ENABLED } from './constants/auth';
+import { registrationEnabled } from './constants/auth';
 import { LIMITS, hit, reset, retryAfter } from '@/server/rate-limit';
 
 /** The failed-sign-in counter of an email */
@@ -75,7 +75,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: refreshSession 
     async signIn({ user, account }) {
       // While registration is closed, Google must not create new users
       // (the adapter creates a User on the first Google sign-in)
-      if (REGISTRATION_ENABLED || account?.provider === 'credentials') return true;
+      if (registrationEnabled() || account?.provider === 'credentials') return true;
       if (!user.email) return false;
       const existing = await prisma.user.findUnique({ where: { email: user.email }, select: { id: true } });
       return Boolean(existing);

@@ -19,7 +19,7 @@ vision-cpu and [Mailpit](https://mailpit.axllent.org/) (letters the app sends la
 http://localhost:8025). Database migrations run when the app starts. vision-cpu is a large image (~3 GB) —
 leave it out with `up -d --build db app mailpit` if you don't need it.
 
-Sign-up is closed by default (`REGISTRATION_ENABLED` in `lib/constants/auth.ts`), so create the first user:
+Sign-up is closed by default (see [Sign-up](#sign-up)), so create the first user:
 
 ```bash
 npm install
@@ -46,7 +46,8 @@ All settings are environment variables; [.env.example](../.env.example) lists ev
 | `DATABASE_URL` | PostgreSQL with the `vector` extension (required) |
 | `NEXTAUTH_URL` / `AUTH_URL`, `NEXTAUTH_SECRET` | sign-in; the address is also used in links in letters (required) |
 | `UPLOAD_DIR` | where uploaded files live (default `./uploads`; use a persistent volume) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in for existing users |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in (new accounts from it only while sign-up is open) |
+| `REGISTRATION_ENABLED` | `true` opens sign-up for anyone; unset — closed ([Sign-up](#sign-up)) |
 | `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_CHAT_MODEL` | summaries, tags, categories, photo descriptions, chat (Claude Haiku 5.5 by default) |
 | `VOYAGE_API_KEY`, `EMBEDDING_MODEL` | search by meaning and related memories (`voyage-4`, 1024 dimensions) |
 | `AI_MIN_SIMILARITY`, `AI_RELATED_SIMILARITY` | similarity thresholds for search by meaning and Related |
@@ -59,6 +60,22 @@ All settings are environment variables; [.env.example](../.env.example) lists ev
 
 Each AI part works on its own: without Voyage search stays word-based, without Claude memories are saved
 without summaries, and so on.
+
+## Sign-up
+
+By default a server is private: there is no sign-up form, and a Google account can sign in only if a
+user with its email already exists. Create users with `npm run user:create` (above); against a server
+in Docker, run it with that database's `DATABASE_URL`.
+
+To let anyone create an account, set `REGISTRATION_ENABLED=true`. Then:
+
+- the sign-in page links to **Create one** (`/register`: name, email and a password of 8+ characters);
+  the new account is signed in right away, also when it was made from the Android app's sign-in;
+- a first Google sign-in creates an account too;
+- sign-ups are limited to 10 an hour from one address and 50 an hour in total.
+
+Set it back (or remove it) to close sign-up again: existing accounts keep working, and `/register` is a
+404. The value is read on every request — restart the app, no rebuild needed.
 
 ## Backups
 

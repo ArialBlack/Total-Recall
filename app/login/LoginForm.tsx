@@ -7,14 +7,14 @@ import { signInWithGoogle, signInWithPassword, type LoginState } from './actions
 export function LoginForm({
   callbackUrl,
   googleEnabled,
-  registrationEnabled,
+  registerHref,
   forgotPasswordHref,
   notice,
   initialError,
 }: {
   callbackUrl?: string;
   googleEnabled: boolean;
-  registrationEnabled: boolean;
+  registerHref?: string;
   forgotPasswordHref?: string;
   notice?: string;
   initialError?: string;
@@ -33,7 +33,7 @@ export function LoginForm({
       defaultEmail={state.email}
       googleEnabled={googleEnabled}
       googleAction={() => signInWithGoogle(callbackUrl)}
-      registrationEnabled={registrationEnabled}
+      registerHref={registerHref}
       forgotPasswordHref={forgotPasswordHref}
       // Gone after a failed attempt: the error says what matters then
       notice={state.error ? undefined : notice}

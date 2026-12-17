@@ -1,5 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_BASE_URL, E2E_BOT_SECRET, E2E_BOT_USERNAME, E2E_DATABASE_URL, E2E_PORT, E2E_SMTP_URL, STORAGE_STATE } from './e2e/env';
+import {
+  E2E_BASE_URL,
+  E2E_BOT_SECRET,
+  E2E_BOT_USERNAME,
+  E2E_CLOSED_PORT,
+  E2E_CLOSED_URL,
+  E2E_DATABASE_URL,
+  E2E_PORT,
+  E2E_SMTP_URL,
+  STORAGE_STATE,
+} from './e2e/env';
 
 /**
  * E2E: own server (:3002, its own build dir) on its own database
@@ -8,6 +18,34 @@ import { E2E_BASE_URL, E2E_BOT_SECRET, E2E_BOT_USERNAME, E2E_DATABASE_URL, E2E_P
  * (docker-compose.e2e.yml, started by scripts/e2e-docker.sh) — nothing is started here.
  */
 const docker = !!process.env.E2E_DOCKER;
+
+/** Cheaper bcrypt: hundreds of sign-ins share one server (server/services/users.ts); test users are made here too */
+const hashCost = (process.env.PASSWORD_HASH_COST ??= '10');
+
+/** The e2e server's settings (docker-compose.e2e.yml has the same for the containers) */
+const serverEnv = {
+  NEXT_DIST_DIR: '.next-e2e',
+  DATABASE_URL: E2E_DATABASE_URL,
+  AUTH_URL: E2E_BASE_URL,
+  NEXTAUTH_URL: E2E_BASE_URL,
+  AUTH_SECRET: 'e2e-secret-not-for-production-0123456789',
+  // Google sign-in off: tests use the local email + password user
+  GOOGLE_CLIENT_ID: '',
+  GOOGLE_CLIENT_SECRET: '',
+  UPLOAD_DIR: './.e2e-uploads',
+  // The fixture site is on localhost — every other private address stays blocked
+  FETCH_ALLOW_PRIVATE: 'localhost:3999',
+  // Deterministic models instead of Claude / Voyage / Tavily (server/ai/fake.ts)
+  AI_PROVIDER: 'fake',
+  VISION_CPU_URL: '',
+  // The Telegram bot (e2e/telegram*.spec.ts play the bot, or run it against a fake Telegram)
+  TELEGRAM_BOT_SECRET: E2E_BOT_SECRET,
+  TELEGRAM_BOT_USERNAME: E2E_BOT_USERNAME,
+  // Letters go to the e2e Mailpit (e2e/env.ts)
+  SMTP_URL: E2E_SMTP_URL,
+  MAIL_FROM: 'Total Recall <no-reply@total-recall.local>',
+  PASSWORD_HASH_COST: hashCost,
+};
 
 export default defineConfig({
   testDir: './e2e',
@@ -57,28 +95,16 @@ export default defineConfig({
       url: `${E2E_BASE_URL}/login`,
       reuseExistingServer: !!process.env.E2E_REUSE,
       timeout: 600_000,
-      env: {
-        NEXT_DIST_DIR: '.next-e2e',
-        DATABASE_URL: E2E_DATABASE_URL,
-        AUTH_URL: E2E_BASE_URL,
-        NEXTAUTH_URL: E2E_BASE_URL,
-        AUTH_SECRET: 'e2e-secret-not-for-production-0123456789',
-        // Google sign-in off: tests use the local email + password user
-        GOOGLE_CLIENT_ID: '',
-        GOOGLE_CLIENT_SECRET: '',
-        UPLOAD_DIR: './.e2e-uploads',
-        // The fixture site is on localhost — every other private address stays blocked
-        FETCH_ALLOW_PRIVATE: 'localhost:3999',
-        // Deterministic models instead of Claude / Voyage / Tavily (server/ai/fake.ts)
-        AI_PROVIDER: 'fake',
-        VISION_CPU_URL: '',
-        // The Telegram bot (e2e/telegram*.spec.ts play the bot, or run it against a fake Telegram)
-        TELEGRAM_BOT_SECRET: E2E_BOT_SECRET,
-        TELEGRAM_BOT_USERNAME: E2E_BOT_USERNAME,
-        // Letters go to the e2e Mailpit (e2e/env.ts)
-        SMTP_URL: E2E_SMTP_URL,
-        MAIL_FROM: 'Total Recall <no-reply@total-recall.local>',
-      },
+      env: { ...serverEnv, REGISTRATION_ENABLED: 'true' },
+    },
+    {
+      // The same build with sign-up closed, as a server is by default. Web servers start in order:
+      // the build above is done by now
+      command: `npx next start -p ${E2E_CLOSED_PORT}`,
+      url: `${E2E_CLOSED_URL}/login`,
+      reuseExistingServer: !!process.env.E2E_REUSE,
+      timeout: 120_000,
+      env: { ...serverEnv, AUTH_URL: E2E_CLOSED_URL, NEXTAUTH_URL: E2E_CLOSED_URL, WORKERS: 'off' },
     },
   ],
 });

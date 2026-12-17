@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { googleEnabled } from '@/lib/auth';
-import { REGISTRATION_ENABLED } from '@/lib/constants/auth';
+import { registrationEnabled } from '@/lib/constants/auth';
 import { mailEnabled } from '@/server/mail';
 import { LoginForm } from './LoginForm';
 
@@ -29,7 +29,7 @@ export default async function LoginPage({
     <LoginForm
       callbackUrl={callbackUrl}
       googleEnabled={googleEnabled}
-      registrationEnabled={REGISTRATION_ENABLED}
+      registerHref={registrationEnabled() ? `/register${callbackUrl ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ''}` : undefined}
       forgotPasswordHref={mailEnabled() ? '/forgot-password' : undefined}
       notice={notice ? notices[notice] : undefined}
       initialError={error ? (oauthErrors[error] ?? 'Could not sign in, try again') : undefined}

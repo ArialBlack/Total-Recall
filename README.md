@@ -119,7 +119,7 @@ A responsive interface for desktop and phone, with light and dark themes.
 | **Android app** | Share anything from any app — a link, text, photos, a file — and it's saved in the background, offline too. Browse the feed, collections and search, edit notes. Sign in through your browser. [Learn more](docs/android.md) |
 | **Personal API tokens** | Connect your own scripts and tools; each token acts as you and can be revoked any time. See the [architecture notes](docs/architecture.md). |
 | **AI providers** | Claude (Anthropic) for enrichment, photo descriptions and chat; Voyage AI for search by meaning; Tavily for web search; an optional on-premise vision model ([vision-cpu](vision-cpu/README.md)) for photos the main model declines. Every part is optional. |
-| **Google sign-in and email** | Sign in with Google or a password; "Forgot password" letters over any SMTP server. |
+| **Google sign-in and email** | Sign in with Google or a password; "Forgot password" letters over any SMTP server. Private by default: sign-up for anyone is one setting away ([how](docs/self-hosting.md#sign-up)). |
 
 ![Integrations in Settings](docs/screenshots/settings-integrations.png)
 

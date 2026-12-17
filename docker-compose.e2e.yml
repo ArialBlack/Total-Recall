@@ -3,6 +3,25 @@
 # deterministic AI, and the fixture website sharing the app's network (localhost:3999 for both).
 name: total-recall-e2e
 
+# The e2e server's settings, shared by both app containers
+x-e2e-env: &e2e-env
+  DATABASE_URL: postgresql://postgres:postgres@db:5432/total_recall_test
+  AUTH_URL: http://localhost:3002
+  NEXTAUTH_URL: http://localhost:3002
+  AUTH_SECRET: e2e-secret-not-for-production-0123456789
+  GOOGLE_CLIENT_ID: ""
+  GOOGLE_CLIENT_SECRET: ""
+  FETCH_ALLOW_PRIVATE: localhost:3999
+  AI_PROVIDER: fake
+  VISION_CPU_URL: ""
+  # e2e/env.ts
+  TELEGRAM_BOT_SECRET: e2e-bot-secret-0123456789
+  TELEGRAM_BOT_USERNAME: TotalRecallTestBot
+  SMTP_URL: smtp://mailpit:1025
+  MAIL_FROM: Total Recall <no-reply@total-recall.local>
+  # Cheaper bcrypt: hundreds of sign-ins share one server (server/services/users.ts)
+  PASSWORD_HASH_COST: "10"
+
 services:
   db:
     environment:
@@ -13,20 +32,8 @@ services:
   app:
     env_file: !reset []
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/total_recall_test
-      AUTH_URL: http://localhost:3002
-      NEXTAUTH_URL: http://localhost:3002
-      AUTH_SECRET: e2e-secret-not-for-production-0123456789
-      GOOGLE_CLIENT_ID: ""
-      GOOGLE_CLIENT_SECRET: ""
-      FETCH_ALLOW_PRIVATE: localhost:3999
-      AI_PROVIDER: fake
-      VISION_CPU_URL: ""
-      # e2e/env.ts
-      TELEGRAM_BOT_SECRET: e2e-bot-secret-0123456789
-      TELEGRAM_BOT_USERNAME: TotalRecallTestBot
-      SMTP_URL: smtp://mailpit:1025
-      MAIL_FROM: Total Recall <no-reply@total-recall.local>
+      <<: *e2e-env
+      REGISTRATION_ENABLED: "true"
     # Tests put files into .e2e-uploads and read them back: the app writes there as the host user
     user: "${E2E_UID:-1000}:${E2E_GID:-1000}"
     ports: !override
@@ -34,6 +41,25 @@ services:
       - "3999:3999"
     volumes: !override
       - ./.e2e-uploads:/app/uploads
+
+  # The same image with sign-up closed, as a server is by default (e2e/env.ts: E2E_CLOSED_URL)
+  app-closed:
+    image: total-recall-app:local
+    environment:
+      <<: *e2e-env
+      AUTH_URL: http://localhost:3004
+      NEXTAUTH_URL: http://localhost:3004
+      WORKERS: "off"
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}"
+    ports:
+      - "3004:3000"
+    volumes:
+      - ./.e2e-uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_started
 
   # e2e/fixtures/site.mjs, run by the app image (it has sharp) inside the app's network
   site:

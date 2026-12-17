@@ -16,7 +16,7 @@ export const MobileDark: Story = { globals: { ...mobile, theme: 'dark' } };
 export const LoginError: Story = { globals: desktop, args: { error: 'Wrong email or password', defaultEmail: 'alex@example.com' } };
 export const EmailOnly: Story = { globals: desktop, args: { googleEnabled: false } };
 export const SigningIn: Story = { globals: desktop, args: { loading: true } };
-export const RegistrationOpen: Story = { globals: desktop, args: { registrationEnabled: true } };
+export const RegistrationOpen: Story = { globals: desktop, args: { registerHref: '#' } };
 export const WithForgotPassword: Story = { globals: desktop, args: { forgotPasswordHref: '#' } };
 export const AfterPasswordReset: Story = {
   globals: desktop,

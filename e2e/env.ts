@@ -4,6 +4,12 @@
  */
 export const E2E_PORT = 3002;
 export const E2E_BASE_URL = `http://localhost:${E2E_PORT}`;
+/**
+ * The main e2e server has sign-up open (REGISTRATION_ENABLED=true); a second one, from the same build
+ * and database, runs without it: how a server is by default (e2e/registration.spec.ts)
+ */
+export const E2E_CLOSED_PORT = 3004;
+export const E2E_CLOSED_URL = `http://localhost:${E2E_CLOSED_PORT}`;
 
 const PG = process.env.E2E_PG_URL ?? 'postgresql://postgres:postgres@localhost:7432';
 export const E2E_DB_NAME = 'total_recall_test';

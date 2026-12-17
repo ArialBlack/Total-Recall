@@ -5,7 +5,7 @@ import { authConfig } from '@/lib/auth.config';
 const { auth } = NextAuth(authConfig);
 
 /** Pages open without signing in */
-const PUBLIC_PAGES = ['/login', '/forgot-password', '/reset-password'];
+const PUBLIC_PAGES = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 /**
  * Pages require a session: without one — redirect to /login with a way back.
@@ -18,7 +18,7 @@ export default auth((req) => {
 
   if (isPublic) {
     // Already signed in — no reason to see the sign-in page
-    if (req.auth && pathname === '/login') return NextResponse.redirect(new URL('/', req.nextUrl));
+    if (req.auth && (pathname === '/login' || pathname === '/register')) return NextResponse.redirect(new URL('/', req.nextUrl));
     return;
   }
   if (!req.auth) {

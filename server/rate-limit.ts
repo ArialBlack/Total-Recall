@@ -57,4 +57,8 @@ export const LIMITS = {
   deviceExchange: { max: 30, windowMs: 60_000, message: 'Too many requests — wait a minute' },
   /** Failed password sign-ins to one email */
   signIn: { max: 10, windowMs: 15 * 60_000, message: 'Too many attempts — try again in 15 minutes' },
+  /** New accounts from one address */
+  signUp: { max: 10, windowMs: 60 * 60_000, message: 'Too many new accounts from here — try again in an hour' },
+  /** New accounts on the whole server: a flood of sign-ups stops here */
+  signUpTotal: { max: 50, windowMs: 60 * 60_000, message: 'Registration is busy — try again in an hour' },
 } satisfies Record<string, Limit>;

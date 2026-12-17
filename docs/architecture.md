@@ -73,7 +73,9 @@ saved as a memory of kind `answer` and asked again later with fresh data.
   device. The page then sends the browser to `totalrecall://auth` with a one-time code, valid for 2 minutes;
   only the code's hash is stored. The app trades the code and its verifier for its own API token
   (`POST /auth/device`). It signs out with `DELETE /tokens/current`.
-- Rate limits are in-process sliding windows (`server/rate-limit.ts`): sign-in, API tokens, chat,
+- Sign-up (`/register`) exists only with `REGISTRATION_ENABLED=true` (`lib/constants/auth.ts`, read per
+  request); the same flag lets a first Google sign-in create a user (the `signIn` callback in `lib/auth.ts`).
+- Rate limits are in-process sliding windows (`server/rate-limit.ts`): sign-in, sign-up, API tokens, chat,
   password reset letters.
 
 ## API

@@ -11,8 +11,8 @@ import { cn } from '../lib/cn';
 export interface LoginScreenProps {
   error?: string;
   loading?: boolean;
-  /** Registration is temporarily closed (REGISTRATION_ENABLED = false) */
-  registrationEnabled?: boolean;
+  /** "No account yet? Create one" — only while sign-up is open (REGISTRATION_ENABLED=true) */
+  registerHref?: string;
   /** Email to prefill (e.g. after a failed attempt) */
   defaultEmail?: string;
   /** Email + password form; receives fields `email` and `password` */
@@ -26,7 +26,7 @@ export interface LoginScreenProps {
   notice?: string;
 }
 
-function GoogleIcon() {
+export function GoogleIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-[18px]" aria-hidden>
       <path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z" />
@@ -76,7 +76,7 @@ export function AuthNotice({ children }: { children: ReactNode }) {
 export function LoginScreen({
   error,
   loading,
-  registrationEnabled = false,
+  registerHref,
   defaultEmail,
   action,
   googleAction,
@@ -163,15 +163,15 @@ export function LoginScreen({
           </form>
 
           <p className="mt-6 text-center text-[13px] text-ink-3">
-            {registrationEnabled ? (
+            {registerHref ? (
               <>
                 No account yet?{' '}
-                <a href="#" className="font-medium text-accent hover:underline">
+                <a href={registerHref} className="font-medium text-accent hover:underline">
                   Create one
                 </a>
               </>
             ) : (
-              'Registration is temporarily closed'
+              'Registration is closed'
             )}
           </p>
     </AuthLayout>

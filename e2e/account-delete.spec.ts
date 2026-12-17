@@ -12,6 +12,8 @@ test.afterAll(async () => {
 });
 
 test('deleting the account removes its data and files and ends every session', async ({ page, browser, request }) => {
+  // Two devices, two sign-ins and two password checks: slow on a busy machine
+  test.setTimeout(60_000);
   const user = await createUser('Leaving');
   const memory = await seedMemory(user.id, { kind: 'image', title: 'My photo' });
   const asset = await seedImageAsset(user.id, memory.id);
