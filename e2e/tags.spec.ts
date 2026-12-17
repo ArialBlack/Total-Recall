@@ -262,3 +262,20 @@ test('tags API: validation and another user’s tags', async ({ page }) => {
   expect(await tagsOf(owner.id)).toEqual({ renamed: ['Mine'] });
   expect(await (await api.get('/api/v1/tag-suggestions')).json()).toEqual({ items: [], total: 0 });
 });
+
+test('memories saved at once with one new tag all get it: one tag, no errors', async ({ page }) => {
+  const user = await createUser();
+  await signIn(page, user);
+  // An album from the phone or the bot: several saves at the same moment, the same new tags
+  const saves = await Promise.all(
+    Array.from({ length: 8 }, (_, i) =>
+      page.request.post('/api/v1/memories', { data: { kind: 'note', title: `Album ${i}`, text: `Photo ${i}`, tags: ['paris-trip', 'album'] } }),
+    ),
+  );
+  expect(saves.map((r) => r.status())).toEqual(Array(8).fill(201));
+  const titles = Array.from({ length: 8 }, (_, i) => `Album ${i}`).sort();
+  // AI enrichment may add suggested tags of its own meanwhile; only the accepted ones matter here
+  const accepted = Object.fromEntries(Object.entries(await tagsOf(user.id)).filter(([, memories]) => memories.length));
+  expect(accepted).toEqual({ 'paris-trip': titles, album: titles });
+  expect(await db().tag.count({ where: { userId: user.id, name: { in: ['paris-trip', 'album'] } } })).toBe(2);
+});

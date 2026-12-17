@@ -6,7 +6,7 @@ import type { Prisma } from '@prisma/client';
 import type { TagStat, TagSuggestions } from '@/ui/types';
 import { badRequest, notFound } from '../http';
 import { memoryInclude, toMemoryView } from './memory-view';
-import { id } from './memories';
+import { id, upsertTags } from './memories';
 
 const tagName = z.string().max(60);
 
@@ -60,12 +60,7 @@ export async function mergeTags(userId: string, from: string, into: string) {
   if (target === from) return;
   const source = await findTag(userId, from);
   await prisma.$transaction(async (tx) => {
-    const dest = await tx.tag.upsert({
-      where: { userId_name: { userId, name: target } },
-      create: { userId, name: target },
-      update: {},
-      select: { id: true },
-    });
+    const [dest] = await upsertTags(tx, userId, [target]);
     const links = await tx.memoryTag.findMany({ where: { tagId: source.id }, select: { memoryId: true, status: true, createdAt: true } });
     const existing = new Map(
       (await tx.memoryTag.findMany({ where: { tagId: dest.id, memoryId: { in: links.map((l) => l.memoryId) } }, select: { memoryId: true, status: true } })).map(

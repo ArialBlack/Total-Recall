@@ -168,12 +168,15 @@ export function cleanTags(names: string[]) {
   return [...new Set(names.map(normalizeTag).filter(Boolean))];
 }
 
+/**
+ * The user's tags with these names, made if missing. ON CONFLICT DO NOTHING rather than upsert():
+ * Prisma's upsert is a read then a write, and two requests adding one new tag at once (a photo album,
+ * a save racing AI enrichment) made the second fail on the unique index.
+ */
 export async function upsertTags(tx: Prisma.TransactionClient, userId: string, names: string[]) {
-  return Promise.all(
-    names.map((name) =>
-      tx.tag.upsert({ where: { userId_name: { userId, name } }, create: { userId, name }, update: {}, select: { id: true, name: true } }),
-    ),
-  );
+  if (!names.length) return [];
+  await tx.tag.createMany({ data: names.map((name) => ({ userId, name })), skipDuplicates: true });
+  return tx.tag.findMany({ where: { userId, name: { in: names } }, select: { id: true, name: true } });
 }
 
 export async function touchCollections(tx: Prisma.TransactionClient, ids: string[]) {
