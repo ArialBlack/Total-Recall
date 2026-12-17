@@ -24,17 +24,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -45,12 +51,16 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,7 +68,13 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.arialblack.totalrecall.MainActivity
-import io.github.arialblack.totalrecall.ui.theme.TotalRecallTheme
+import io.github.arialblack.totalrecall.ui.Kinds
+import io.github.arialblack.totalrecall.ui.TagSuggestions
+import io.github.arialblack.totalrecall.ui.suggestVerb
+import io.github.arialblack.totalrecall.ui.todoChoices
+import io.github.arialblack.totalrecall.ui.collections.NewCollectionDialog
+import io.github.arialblack.totalrecall.ui.edit.cleanTag
+import io.github.arialblack.totalrecall.ui.theme.AppTheme
 
 /**
  * "Share → Total Recall" from any app: a sheet over that app. "Save" puts the memory into the outbox
@@ -71,7 +87,7 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         vm.start(intent)
         setContent {
-            TotalRecallTheme {
+            AppTheme {
                 val ui by vm.ui.collectAsStateWithLifecycle()
                 LaunchedEffect(ui.done) {
                     if (ui.done) {
@@ -92,6 +108,7 @@ class ShareActivity : ComponentActivity() {
 @Composable
 private fun ShareSheet(ui: ShareUi, vm: ShareViewModel, onClose: () -> Unit, onOpenApp: () -> Unit) {
     val context = LocalContext.current
+    var creating by rememberSaveable { mutableStateOf(false) }
     // Android 13+: ask once to show "Saved" / "Couldn't save"; saving works either way
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.save() }
     val save = {
@@ -135,27 +152,70 @@ private fun ShareSheet(ui: ShareUi, vm: ShareViewModel, onClose: () -> Unit, onO
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth().testTag("share-note"),
             )
-            if (ui.collections.isNotEmpty()) {
+            Text("To-do", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val fits = when (val plan = ui.plan) {
+                is SharePlan.Link -> suggestVerb("link", plan.url, ui.preview?.title ?: plan.title, ui.preview?.siteName)
+                is SharePlan.Note -> suggestVerb("note", title = plan.title ?: plan.text.take(200))
+                else -> "do"
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                todoChoices(fits).forEach { verb ->
+                    FilterChip(
+                        selected = ui.todo == verb,
+                        onClick = { vm.pickTodo(verb) },
+                        label = { Text(Kinds.todo(verb, done = false)) },
+                        modifier = Modifier.testTag("todo-$verb"),
+                    )
+                }
+            }
+            // Collections are the server's: there are none to pick while signed out
+            ui.session?.let { session ->
                 Text("Collections", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ui.collections.forEach { c ->
                         FilterChip(
                             selected = c.id in ui.selected,
                             onClick = { vm.toggle(c.id) },
-                            label = { Text(listOf(c.emoji, c.name).filter { it.isNotBlank() }.joinToString(" ")) },
+                            label = { Text(c.label) },
+                        )
+                    }
+                    AssistChip(
+                        onClick = { creating = true },
+                        label = { Text("New collection") },
+                        leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.testTag("new-collection"),
+                    )
+                }
+                if (creating) {
+                    NewCollectionDialog(session, onDismiss = { creating = false }, onCreated = { creating = false; vm.collectionCreated(it) })
+                }
+            }
+            if (ui.tags.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ui.tags.forEach { tag ->
+                        InputChip(
+                            selected = false,
+                            onClick = { vm.removeTag(tag) },
+                            label = { Text("#$tag") },
+                            trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Remove #$tag", modifier = Modifier.size(16.dp)) },
                         )
                     }
                 }
             }
             OutlinedTextField(
-                value = ui.tags,
-                onValueChange = vm::onTags,
+                value = ui.tagInput,
+                onValueChange = vm::onTagInput,
                 label = { Text("Tags") },
                 placeholder = { Text("recipes, travel") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { vm.addTag(ui.tagInput) }),
+                trailingIcon = {
+                    if (cleanTag(ui.tagInput) != null) IconButton(onClick = { vm.addTag(ui.tagInput) }) { Icon(Icons.Outlined.Add, contentDescription = "Add tag") }
+                },
                 modifier = Modifier.fillMaxWidth().testTag("share-tags"),
             )
+            TagSuggestions(ui.knownTags, ui.tagInput, ui.tags, onPick = vm::addTag)
             ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).height(48.dp)) { Text("Cancel") }

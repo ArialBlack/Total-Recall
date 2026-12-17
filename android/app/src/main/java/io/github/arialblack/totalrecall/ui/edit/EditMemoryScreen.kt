@@ -58,6 +58,8 @@ import io.github.arialblack.totalrecall.api.MemoryPatch
 import io.github.arialblack.totalrecall.data.MemoryEvent
 import io.github.arialblack.totalrecall.data.MemoryEvents
 import io.github.arialblack.totalrecall.data.Session
+import io.github.arialblack.totalrecall.ui.TagSuggestions
+import io.github.arialblack.totalrecall.ui.collections.NewCollectionDialog
 import io.github.arialblack.totalrecall.ui.feed.Problem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -116,9 +118,13 @@ fun EditMemoryScreen(session: Session, id: String, onDone: () -> Unit, onSignedO
     var saving by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var newTag by remember { mutableStateOf("") }
+    var knownTags by remember { mutableStateOf<List<String>>(emptyList()) }
+    var creatingCollection by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    // Only for suggestions: editing works without them
+    LaunchedEffect(Unit) { runCatching { session.api.tags() }.onSuccess { knownTags = it } }
     LaunchedEffect(attempt) {
         try {
             coroutineScope {
@@ -233,6 +239,7 @@ fun EditMemoryScreen(session: Session, id: String, onDone: () -> Unit, onSignedO
                     },
                     modifier = Modifier.fillMaxWidth().testTag("edit-tag"),
                 )
+                TagSuggestions(knownTags, newTag, current.tags, onPick = { fields = current.addTag(it); newTag = "" })
                 if (current.suggested.isNotEmpty()) {
                     Text("Suggested by AI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,21 +258,33 @@ fun EditMemoryScreen(session: Session, id: String, onDone: () -> Unit, onSignedO
                     }
                 }
 
-                if (collections.isNotEmpty()) {
-                    Text("Collections", style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        collections.forEach { c ->
-                            val on = c.id in current.collectionIds
-                            FilterChip(
-                                selected = on,
-                                onClick = { fields = current.copy(collectionIds = if (on) current.collectionIds - c.id else current.collectionIds + c.id) },
-                                label = { Text(c.label) },
-                                leadingIcon = if (on) {
-                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else null,
-                            )
-                        }
+                Text("Collections", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    collections.forEach { c ->
+                        val on = c.id in current.collectionIds
+                        FilterChip(
+                            selected = on,
+                            onClick = { fields = current.copy(collectionIds = if (on) current.collectionIds - c.id else current.collectionIds + c.id) },
+                            label = { Text(c.label) },
+                            leadingIcon = if (on) {
+                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                        )
                     }
+                    AssistChip(
+                        onClick = { creatingCollection = true },
+                        label = { Text("New collection") },
+                        leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.testTag("new-collection"),
+                    )
+                }
+                if (creatingCollection) {
+                    NewCollectionDialog(session, onDismiss = { creatingCollection = false }, onCreated = { c ->
+                        creatingCollection = false
+                        collections = collections + c
+                        // Made here: this memory goes into it
+                        fields = fields?.let { f -> f.copy(collectionIds = f.collectionIds + c.id) }
+                    })
                 }
             }
             error != null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {

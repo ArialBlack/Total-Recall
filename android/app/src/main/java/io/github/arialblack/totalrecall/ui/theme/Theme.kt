@@ -1,11 +1,23 @@
 package io.github.arialblack.totalrecall.ui.theme
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Color as AndroidColor
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.arialblack.totalrecall.TotalRecallApp
+import io.github.arialblack.totalrecall.data.ThemeMode
 
 /** The web app's "Glass Air" colors (ui/styles/styles.css) */
 object Brand {
@@ -67,4 +79,39 @@ private val Dark = darkColorScheme(
 @Composable
 fun TotalRecallTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+}
+
+/**
+ * The theme chosen in Settings (or the phone's). With [edgeToEdge], the status and navigation bars
+ * follow it too: dark icons on the light theme, light ones on the dark.
+ */
+@Composable
+fun AppTheme(edgeToEdge: Boolean = false, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val mode by (context.applicationContext as TotalRecallApp).theme.mode.collectAsStateWithLifecycle()
+    val dark = when (mode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+    if (edgeToEdge) {
+        val activity = context.findActivity()
+        LaunchedEffect(dark, activity) {
+            activity?.enableEdgeToEdge(
+                statusBarStyle = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+                // The platform's scrims, so three-button navigation stays readable
+                navigationBarStyle = if (dark) SystemBarStyle.dark(DARK_SCRIM) else SystemBarStyle.light(LIGHT_SCRIM, DARK_SCRIM),
+            )
+        }
+    }
+    TotalRecallTheme(dark, content)
+}
+
+private const val LIGHT_SCRIM = 0xE6FFFFFF.toInt()
+private const val DARK_SCRIM = 0x801B1B1B.toInt()
+
+private tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
+    is ComponentActivity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

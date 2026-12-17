@@ -57,10 +57,15 @@ object TestEnv {
         val fileName: String? = null,
         val tags: List<String> = emptyList(),
         val images: List<Image> = emptyList(),
+        val collectionIds: List<String> = emptyList(),
+        val todo: Todo? = null,
     )
 
     @Serializable
     data class Image(val src: String = "")
+
+    @Serializable
+    data class Todo(val verb: String)
 
     @Serializable
     private data class Page(val items: List<Item>)

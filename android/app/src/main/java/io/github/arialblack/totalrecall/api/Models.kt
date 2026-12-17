@@ -37,7 +37,12 @@ data class NewMemory(
     val tags: List<String>? = null,
     /** A note's body as HTML (instead of `text`) */
     val content: String? = null,
+    val todo: NewTodo? = null,
 )
+
+/** A to-do on a new memory: "watch", "buy"… (ui/types.ts TodoVerb) */
+@Serializable
+data class NewTodo(val verb: String, val due: String? = null)
 
 /**
  * PATCH /api/v1/memories/:id — only the fields set are changed. Lists replace the whole set:
@@ -69,6 +74,14 @@ data class CollectionItem(
 ) {
     val label get() = listOf(emoji, name).filter { it.isNotBlank() }.joinToString(" ")
 }
+
+/** POST /api/v1/collections */
+@Serializable
+data class NewCollection(val name: String, val emoji: String? = null)
+
+/** GET /api/v1/tags: the user's tags, most used first */
+@Serializable
+data class TagStat(val name: String, val count: Int = 0)
 
 /** GET /api/v1/smart-collections: Unsorted, Unread links, Photos this year, Documents */
 @Serializable

@@ -67,6 +67,7 @@ fun FeedScreen(
     subtitle: String? = null,
     emptyText: String? = null,
     onSettings: (() -> Unit)? = null,
+    /** "+" (a note; links, photos and files open the share sheet) */
     onNew: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     onSignedOut: () -> Unit = {},
@@ -98,9 +99,7 @@ fun FeedScreen(
             )
         },
         floatingActionButton = {
-            onNew?.let {
-                FloatingActionButton(onClick = it) { Icon(Icons.Outlined.Add, contentDescription = "New note") }
-            }
+            onNew?.let { NewMemoryButton(onNote = it) }
         },
     ) { padding ->
         PullToRefreshBox(isRefreshing = ui.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {

@@ -12,7 +12,10 @@ import androidx.work.WorkerParameters
 import io.github.arialblack.totalrecall.TotalRecallApp
 import io.github.arialblack.totalrecall.api.ApiException
 import io.github.arialblack.totalrecall.api.NewMemory
+import io.github.arialblack.totalrecall.api.NewTodo
 import io.github.arialblack.totalrecall.api.UploadFile
+import io.github.arialblack.totalrecall.data.MemoryEvent
+import io.github.arialblack.totalrecall.data.MemoryEvents
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -64,10 +67,13 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                         note = item.note,
                         collectionIds = item.collectionIds.ifEmpty { null },
                         tags = item.tags.ifEmpty { null },
+                        todo = item.todo?.let { NewTodo(it) },
                     ),
                     item.files.map { UploadFile(it.name, it.mime, File(it.path)) },
                 )
                 outbox.remove(item.id)
+                // An open feed shows it right away
+                MemoryEvents.emit(MemoryEvent.Created(made.id))
                 Notifications.saved(applicationContext, item, made.id)
             } catch (e: ApiException) {
                 when {

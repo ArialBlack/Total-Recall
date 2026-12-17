@@ -143,8 +143,10 @@ class EditingTest {
 
     @Test fun aNewNote() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            compose.waitUntilAtLeastOneExists(hasContentDescription("New note"), 15_000)
-            compose.onNodeWithContentDescription("New note").performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag("new"), 15_000)
+            compose.onNodeWithTag("new").performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag("new-note"), 5_000)
+            compose.onNodeWithTag("new-note").performClick()
             val view = scenario.editor()
             // Nothing written: nothing saved
             compose.onNodeWithTag("save").performClick()

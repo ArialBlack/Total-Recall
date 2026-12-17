@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderSpecial
 import androidx.compose.material.icons.outlined.Image
@@ -28,6 +29,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -38,6 +40,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -118,12 +123,27 @@ fun CollectionsScreen(session: Session, onCollection: (CollectionItem) -> Unit, 
         initializer { CollectionsViewModel(session.api) }
     })
     val ui by vm.ui.collectAsStateWithLifecycle()
+    var creating by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(ui.signedOut) { if (ui.signedOut) onSignedOut() }
-    Scaffold(topBar = { TopAppBar(title = { Text("Collections") }) }) { padding ->
+    if (creating) {
+        NewCollectionDialog(session, onDismiss = { creating = false }, onCreated = { creating = false; vm.refresh() })
+    }
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Collections") }) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { creating = true },
+                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                text = { Text("New collection") },
+                modifier = Modifier.testTag("new-collection"),
+            )
+        },
+    ) { padding ->
         PullToRefreshBox(isRefreshing = ui.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(160.dp),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                // Room at the bottom for the "New collection" button
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize().testTag("collections"),
@@ -235,7 +255,7 @@ private fun NoCollections() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("No collections yet", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Collections gather related memories: a trip, a project, recipes. Make them on the website; here you can add memories to them.",
+            "Collections gather related memories: a trip, a project, recipes. Make one with “New collection” below.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

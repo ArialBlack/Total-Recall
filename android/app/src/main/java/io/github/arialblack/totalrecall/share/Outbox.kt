@@ -13,7 +13,7 @@ import java.util.UUID
 @Serializable
 data class OutboxItem(
     val id: String,
-    /** NewMemory: kind, title, text, url, note, collectionIds, tags */
+    /** NewMemory: kind, title, text, url, note, collectionIds, tags, the to-do's verb */
     val kind: String,
     val title: String? = null,
     val text: String? = null,
@@ -21,6 +21,7 @@ data class OutboxItem(
     val note: String? = null,
     val collectionIds: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
+    val todo: String? = null,
     val files: List<OutboxFile> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
 ) {
@@ -45,7 +46,7 @@ class Outbox(context: Context) {
     private fun dir(id: String) = File(root, id)
 
     /** Copies the shared files and writes the item */
-    suspend fun add(plan: SharePlan, note: String?, collectionIds: List<String>, tags: List<String>): OutboxItem = withContext(Dispatchers.IO) {
+    suspend fun add(plan: SharePlan, note: String?, collectionIds: List<String>, tags: List<String>, todo: String? = null): OutboxItem = withContext(Dispatchers.IO) {
         val id = UUID.randomUUID().toString()
         val dir = dir(id).apply { mkdirs() }
         try {
@@ -62,7 +63,7 @@ class Outbox(context: Context) {
                 is SharePlan.Images -> OutboxItem(id, "image", note = cleanNote, files = plan.files.mapIndexed { i, f -> copy(f, i) })
                 is SharePlan.File -> OutboxItem(id, "file", note = cleanNote, files = listOf(copy(plan.file, 0)))
                 is SharePlan.Unsupported -> error(plan.message)
-            }.copy(collectionIds = collectionIds, tags = tags)
+            }.copy(collectionIds = collectionIds, tags = tags, todo = todo)
             File(dir, "item.json").writeText(ApiJson.encodeToString(OutboxItem.serializer(), item))
             item
         } catch (e: Exception) {

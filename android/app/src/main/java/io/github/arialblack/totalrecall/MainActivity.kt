@@ -51,7 +51,7 @@ import io.github.arialblack.totalrecall.ui.SettingsScreen
 import io.github.arialblack.totalrecall.ui.feed.FeedScreen
 import io.github.arialblack.totalrecall.ui.memory.MemoryScreen
 import io.github.arialblack.totalrecall.ui.SignInScreen
-import io.github.arialblack.totalrecall.ui.theme.TotalRecallTheme
+import io.github.arialblack.totalrecall.ui.theme.AppTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         // The browser's sign-in redirect may start the app afresh (Android stopped it meanwhile)
         if (savedInstanceState == null) handle(intent)
         setContent {
-            TotalRecallTheme {
+            AppTheme(edgeToEdge = true) {
                 Surface(Modifier.fillMaxSize()) { Root(vm) }
             }
         }

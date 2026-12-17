@@ -130,7 +130,13 @@ class ApiClient(
     suspend fun collections(covers: Boolean = false): List<CollectionItem> =
         get("/api/v1/collections" + if (covers) "?covers=1" else "", ListSerializer(CollectionItem.serializer()))
 
+    suspend fun createCollection(name: String, emoji: String?): CollectionItem =
+        post("/api/v1/collections", NewCollection(name, emoji), NewCollection.serializer(), CollectionItem.serializer())
+
     suspend fun smartCollections(): List<SmartCollection> = get("/api/v1/smart-collections", ListSerializer(SmartCollection.serializer()))
+
+    /** The user's tag names, most used first */
+    suspend fun tags(): List<String> = get("/api/v1/tags", ListSerializer(TagStat.serializer())).map { it.name }
 
     /**
      * Search by meaning and words (or `#tag`). The next pages pass back the first page's `mode` and

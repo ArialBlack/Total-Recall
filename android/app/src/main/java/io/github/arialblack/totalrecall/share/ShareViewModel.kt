@@ -12,6 +12,7 @@ import io.github.arialblack.totalrecall.api.ApiException
 import io.github.arialblack.totalrecall.api.CollectionItem
 import io.github.arialblack.totalrecall.api.LinkPreview
 import io.github.arialblack.totalrecall.data.Session
+import io.github.arialblack.totalrecall.ui.edit.cleanTag
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +28,13 @@ data class ShareUi(
     val collections: List<CollectionItem> = emptyList(),
     val selected: Set<String> = emptySet(),
     val note: String = "",
-    val tags: String = "",
+    /** Tags added so far, and the one being typed */
+    val tags: List<String> = emptyList(),
+    val tagInput: String = "",
+    /** The user's tags, most used first: offered while typing */
+    val knownTags: List<String> = emptyList(),
+    /** The to-do's verb ("watch", "buy"…); null — no to-do */
+    val todo: String? = null,
     val saving: Boolean = false,
     val error: String? = null,
     /** Saved into the outbox: the sheet closes */
@@ -55,6 +62,7 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(session = session, sessionChecked = true) }
             if (session == null || plan is SharePlan.Unsupported) return@launch
             launch { runCatching { session.api.collections() }.onSuccess { list -> _ui.update { it.copy(collections = list) } } }
+            launch { runCatching { session.api.tags() }.onSuccess { list -> _ui.update { it.copy(knownTags = list) } } }
             if (plan is SharePlan.Link) {
                 launch { runCatching { session.api.preview(plan.url) }.onSuccess { p -> _ui.update { it.copy(preview = p) } } }
             }
@@ -87,8 +95,25 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onNote(text: String) = _ui.update { it.copy(note = text) }
-    fun onTags(text: String) = _ui.update { it.copy(tags = text) }
+    /** A comma ends a tag: "travel, pa" adds #travel and keeps "pa" typed */
+    fun onTagInput(text: String) = _ui.update { s ->
+        val parts = text.split(',')
+        s.copy(tags = withTags(s.tags, parts.dropLast(1)), tagInput = parts.last())
+    }
+
+    fun addTag(raw: String) = _ui.update { it.copy(tags = withTags(it.tags, listOf(raw)), tagInput = "") }
+    fun removeTag(tag: String) = _ui.update { it.copy(tags = it.tags - tag) }
+
+    private fun withTags(tags: List<String>, raw: List<String>): List<String> =
+        raw.mapNotNull(::cleanTag).fold(tags) { acc, t -> if (acc.any { it.equals(t, ignoreCase = true) }) acc else acc + t }
+
     fun toggle(id: String) = _ui.update { it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id) }
+
+    /** Tapping the picked one again takes the to-do off */
+    fun pickTodo(verb: String) = _ui.update { it.copy(todo = if (it.todo == verb) null else verb) }
+
+    /** Made from the sheet: listed and picked */
+    fun collectionCreated(c: CollectionItem) = _ui.update { it.copy(collections = it.collections + c, selected = it.selected + c.id) }
 
     /** Into the outbox; UploadWorker sends it */
     fun save() {
@@ -98,8 +123,9 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             try {
-                val tags = state.tags.split(',', ' ', '\n').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.distinct()
-                container.outbox.add(plan, state.note, state.selected.toList(), tags)
+                // A tag typed but not added yet counts too
+                val tags = withTags(state.tags, listOf(state.tagInput))
+                container.outbox.add(plan, state.note, state.selected.toList(), tags, state.todo)
                 if (state.session != null) UploadWorker.enqueue(getApplication())
                 _ui.update { it.copy(saving = false, done = true) }
             } catch (e: Exception) {
