@@ -64,8 +64,49 @@ const essay = page(
    </td></tr></table>`,
 );
 
+/**
+ * X (server/extract/x.ts): the embed data at /tweet-result, a post's page at /x/<user>/status/<id>.
+ * 1111…: a post with a link, a photo and a quote; 3333…: deleted; 2222…: no embed data, and the
+ * page is X's empty "X" the first time it is asked for, the post after that (e2e/x-posts.spec.ts).
+ */
+const X = { post: '1111111111111111111', flaky: '2222222222222222222', deleted: '3333333333333333333', long: '4444444444444444444' };
+// A long post: the embed data has only its beginning, the page all of it
+const longTweet = {
+  __typename: 'Tweet',
+  id_str: X.long,
+  text: 'A long thread starts here and',
+  note_tweet: { id: 'note' },
+  user: { name: 'Long Writer', screen_name: 'long' },
+};
+const xLong = page(
+  `<meta property="og:title" content="Long Writer on X">
+   <meta property="og:description" content="A long thread starts here and goes on to the very end.">`,
+  '',
+);
+const tweet = {
+  __typename: 'Tweet',
+  id_str: X.post,
+  text: 'Fixture post about pgvector https://t.co/abc123 https://t.co/pic456',
+  entities: {
+    urls: [{ url: 'https://t.co/abc123', expanded_url: 'https://example.com/pgvector-guide', display_url: 'example.com/pgvector-guide' }],
+    media: [{ url: 'https://t.co/pic456' }],
+  },
+  user: { name: 'Fixture Person', screen_name: 'fixture' },
+  mediaDetails: [{ type: 'photo', media_url_https: `http://localhost:${PORT}/cover.png` }],
+  quoted_tweet: { text: 'The quoted words', user: { name: 'Other One', screen_name: 'other' } },
+};
+const xEmpty = page('<title>X</title>', '<noscript>JavaScript is not available.</noscript>');
+const xPost = page(
+  `<title>Flaky Person on X: "Second try works" / X</title>
+   <meta property="og:title" content="Flaky Person on X">
+   <meta property="og:description" content="Second try works">`,
+  '',
+);
+const xAsked = new Map();
+
 const server = http.createServer((req, res) => {
   const path = (req.url ?? '/').split('?')[0];
+  const query = new URL(req.url ?? '/', 'http://x').searchParams;
   const send = (status, type, body, headers = {}) => {
     res.writeHead(status, { 'Content-Type': type, ...headers });
     res.end(body);
@@ -90,7 +131,22 @@ const server = http.createServer((req, res) => {
       }),
     );
   }
-  if (path === '/to-private') return send(302, 'text/plain', '', { Location: 'http://127.0.0.1:7432/' });
+  if (path === '/tweet-result') {
+    const id = query.get('id');
+    if (!query.get('token')) return send(400, 'application/json', '{}');
+    if (id === X.post) return send(200, 'application/json', JSON.stringify(tweet));
+    if (id === X.long) return send(200, 'application/json', JSON.stringify(longTweet));
+    if (id === X.deleted) return send(200, 'application/json', JSON.stringify({ __typename: 'TweetTombstone', tombstone: {} }));
+    return send(404, 'application/json', '{}');
+  }
+  const xPage = path.match(/^\/x\/[^/]+\/status\/(\d+)$/);
+  if (xPage) {
+    const n = (xAsked.get(xPage[1]) ?? 0) + 1;
+    xAsked.set(xPage[1], n);
+    if (xPage[1] === X.long) return send(200, 'text/html; charset=utf-8', xLong);
+    return send(200, 'text/html; charset=utf-8', xPage[1] === X.flaky && n > 1 ? xPost : xEmpty);
+  }
+  if (path === '/to-private')return send(302, 'text/plain', '', { Location: 'http://127.0.0.1:7432/' });
   if (images[path]) return send(200, 'image/png', images[path]);
   send(404, 'text/plain', 'not found');
 });

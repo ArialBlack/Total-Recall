@@ -9,6 +9,7 @@ import { HttpError, badRequest, notFound, type Upload } from '../http';
 import { enqueueAi, enqueueProcessing } from '../queue';
 import { assetKey, storage } from '../storage';
 import { decodeHtml, parsePage } from '../extract/page';
+import { readXPost, xStatusId } from '../extract/x';
 import { DOCUMENT_MIME, documentType } from '../extract/files';
 import { COVER_SIZE, THUMB_SIZE, inspectImage, resized } from '../extract/images';
 import { assertOwned, cleanTags, due, getMemory, id, parseDue, productSchema, touchCollections, upsertTags, verbs } from './memories';
@@ -253,6 +254,10 @@ export async function setCover(userId: string, memoryId: string, file: Upload): 
 /** What a link will look like before saving (title, picture, site, product price) */
 export async function previewLink(raw: string): Promise<LinkPreview> {
   const url = httpUrl(raw);
+  // A post on X: its embed data (the page itself mostly says just "X")
+  const statusId = xStatusId(url);
+  const tweet = statusId ? await readXPost(statusId, url, 8000) : undefined;
+  if (tweet) return { url, title: tweet.title, description: tweet.description, siteName: tweet.siteName, image: tweet.image };
   try {
     const res = await safeFetch(url, { timeoutMs: 8000, maxBytes: 3 * 1024 * 1024 });
     if (res.contentType.startsWith('image/')) return { url: res.url, image: res.url, siteName: new URL(res.url).hostname.replace(/^www\./, '') };

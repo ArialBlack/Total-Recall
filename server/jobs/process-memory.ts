@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { FetchError, safeFetch } from '../fetch';
 import { RETRY_LIMIT, enqueueAi } from '../queue';
 import { assetKey, storage } from '../storage';
-import { decodeHtml, parsePage } from '../extract/page';
+import { decodeHtml, parsePage, type ParsedPage } from '../extract/page';
+import { emptyXPageError, isEmptyXPage, isXPlaceholderTitle, isXUrl, readXPost, xPageUrl, xStatusId } from '../extract/x';
 import { extractText } from '../extract/files';
 import { COVER_SIZE, THUMB_SIZE, inspectImage, resized, takenAt, toJpeg } from '../extract/images';
 
@@ -58,9 +59,18 @@ async function processLink(m: Row) {
   // The client sent the page itself (the extension): the download only adds a cover and the
   // site, and a page the server can't reach (a login, X) isn't a failure
   const own = m.kind === 'link' && !!m.contentHtml;
+  const onX = isXUrl(m.url!);
+  // An earlier empty page of X left "X" for a title: the post's own title replaces it
+  const untitled = !m.title || (onX && isXPlaceholderTitle(m.title));
+
+  // A post on X: its embed data first (server/extract/x.ts)
+  const statusId = m.kind === 'link' ? xStatusId(m.url!) : undefined;
+  const tweet = statusId ? await readXPost(statusId, m.url!) : undefined;
+  if (tweet) return savePage(m, tweet, { own, untitled });
+
   let res: Awaited<ReturnType<typeof safeFetch>>;
   try {
-    res = await safeFetch(m.url!);
+    res = await safeFetch(statusId ? xPageUrl(m.url!) : m.url!);
   } catch (e) {
     if (!own) throw e;
     console.warn('[process] own content, page not downloaded', m.id, e instanceof Error ? e.message : e);
@@ -79,21 +89,37 @@ async function processLink(m: Row) {
     if (!m.title) data.title = fileNameOf(res.url);
   } else {
     const page = parsePage(decodeHtml(res.body, res.contentType), res.url);
-    if (!m.title && page.title) data.title = page.title.slice(0, 500);
-    data.excerpt = page.description?.slice(0, 1000) ?? null;
-    data.siteName = page.siteName ?? null;
-    if (!own) data.contentText = page.text ?? null;
-    data.coverUrl = page.image ?? null;
-    imageUrl = page.image;
-    if (m.kind === 'product') {
-      const p = page.product;
-      // The user's own price / store win
-      if (m.price === null && p?.price !== undefined) data.price = p.price;
-      if (m.currency === null && p?.currency && /^[A-Z]{3}$/.test(p.currency)) data.currency = p.currency;
-      // Not recognized — the site's domain ("ozon.ru"), as the cards show it
-      if (m.store === null) data.store = p?.store ?? page.siteName ?? (new URL(res.url).hostname.replace(/^www\./, '') || null);
-      if (!m.title && p?.name) data.title = p.name.slice(0, 500);
+    if (onX && isEmptyXPage(page)) {
+      if (own) return;
+      // Not a success: the queue tries again a little later
+      console.warn('[process] X sent an empty page', m.id);
+      throw emptyXPageError();
     }
+    return savePage(m, page, { own, untitled });
+  }
+  await prisma.memory.update({ where: { id: m.id }, data });
+  if (imageUrl && !m.assets.some((a) => a.kind === 'cover')) {
+    await saveCover(m, imageUrl).catch((e) => console.warn('[process] cover', m.id, e instanceof Error ? e.message : e));
+  }
+}
+
+/** What a page (or a post on X) tells → the memory; its picture becomes our own cover */
+async function savePage(m: Row, page: ParsedPage, { own, untitled }: { own: boolean; untitled: boolean }) {
+  const data: Parameters<typeof prisma.memory.update>[0]['data'] = {};
+  if (untitled && page.title) data.title = page.title.slice(0, 500);
+  data.excerpt = page.description?.slice(0, 1000) ?? null;
+  data.siteName = page.siteName ?? null;
+  if (!own) data.contentText = page.text ?? null;
+  data.coverUrl = page.image ?? null;
+  const imageUrl = page.image;
+  if (m.kind === 'product') {
+    const p = page.product;
+    // The user's own price / store win
+    if (m.price === null && p?.price !== undefined) data.price = p.price;
+    if (m.currency === null && p?.currency && /^[A-Z]{3}$/.test(p.currency)) data.currency = p.currency;
+    // Not recognized — the site's domain ("ozon.ru"), as the cards show it
+    if (m.store === null) data.store = p?.store ?? page.siteName ?? (new URL(page.url).hostname.replace(/^www\./, '') || null);
+    if (!m.title && p?.name) data.title = p.name.slice(0, 500);
   }
   await prisma.memory.update({ where: { id: m.id }, data });
 

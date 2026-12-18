@@ -12,6 +12,9 @@ x-e2e-env: &e2e-env
   GOOGLE_CLIENT_ID: ""
   GOOGLE_CLIENT_SECRET: ""
   FETCH_ALLOW_PRIVATE: localhost:3999
+  # Posts on X come from the fixture site (server/extract/x.ts)
+  X_SYNDICATION_URL: http://localhost:3999
+  X_PAGE_ORIGIN: http://localhost:3999/x
   AI_PROVIDER: fake
   VISION_CPU_URL: ""
   # e2e/env.ts
