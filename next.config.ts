@@ -13,6 +13,18 @@ const nextConfig: NextConfig = {
     '/**': ['./node_modules/pdfjs-dist/legacy/build/**', './node_modules/@napi-rs/canvas*/**'],
   },
 
+  // Pages that grant access to the account ("Allow", "Connect") are never shown inside another site's frame
+  async headers() {
+    const noFrames = [
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+    ];
+    return [
+      { source: '/oauth/:path*', headers: noFrames },
+      { source: '/connect', headers: noFrames },
+    ];
+  },
+
   images: {
     remotePatterns: [
       {

@@ -55,6 +55,10 @@ export const LIMITS = {
   token: { max: 120, windowMs: 60_000, message: 'Too many requests — wait a minute' },
   /** Trading sign-in codes for tokens, from one address (the codes can't be guessed anyway) */
   deviceExchange: { max: 30, windowMs: 60_000, message: 'Too many requests — wait a minute' },
+  /** OAuth clients registering themselves (RFC 7591), from one address */
+  oauthRegister: { max: 20, windowMs: 60 * 60_000, message: 'Too many registrations — try again in an hour' },
+  /** OAuth token requests (codes, refreshes, revocations), from one address */
+  oauthToken: { max: 60, windowMs: 60_000, message: 'Too many requests — wait a minute' },
   /** Failed password sign-ins to one email */
   signIn: { max: 10, windowMs: 15 * 60_000, message: 'Too many attempts — try again in 15 minutes' },
   /** New accounts from one address */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   Bot,
   Check,
@@ -491,6 +491,7 @@ function TelegramCard({ initial, initialCode }: { initial: TelegramStatus; initi
 const DEMO_TOKENS: ApiTokenItem[] = [
   { id: 't1', name: 'Chrome extension', prefix: 'tr_Kx81Qa', createdAt: '2026-11-02T10:00:00Z', lastUsedAt: '2026-12-15T18:20:00Z' },
   { id: 't3', name: 'Android · Pixel 8', prefix: 'tr_8fQe2L', client: 'android', createdAt: '2026-12-16T09:00:00Z', lastUsedAt: '2026-12-16T21:10:00Z' },
+  { id: 't4', name: 'Claude', prefix: 'tr_Qm4zT1', oauth: true, createdAt: '2026-12-18T09:00:00Z', lastUsedAt: '2026-12-18T09:05:00Z' },
   { id: 't2', name: 'Backup script', prefix: 'tr_p0ZmW3', createdAt: '2026-10-11T08:00:00Z' },
 ];
 
@@ -498,6 +499,9 @@ const EXTENSION_TOKEN_NAME = 'Chrome extension';
 const CLAUDE_TOKEN_NAME = 'Claude (MCP)';
 
 type RevealFor = 'extension' | 'claude' | 'token';
+
+/** The page's address never changes: nothing to subscribe to */
+const noSubscribe = () => () => undefined;
 
 /** The command that connects Claude Code to this server's MCP endpoint */
 const claudeCommand = (server: string, token: string) =>
@@ -623,6 +627,10 @@ function ExtensionAndTokens({ initial }: { initial: ApiTokenItem[] }) {
 
   const extension = tokens.find((t) => t.name === EXTENSION_TOKEN_NAME);
   const claude = tokens.find((t) => t.name === CLAUDE_TOKEN_NAME);
+  const claudeConnected = tokens.some((t) => (t.name === CLAUDE_TOKEN_NAME || t.oauth) && t.lastUsedAt);
+  // Known only in the browser: set after hydration so server and client render the same
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => '');
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const revealFor: RevealFor =
     revealed?.item.name === EXTENSION_TOKEN_NAME ? 'extension' : revealed?.item.name === CLAUDE_TOKEN_NAME ? 'claude' : 'token';
 
@@ -644,20 +652,49 @@ function ExtensionAndTokens({ initial }: { initial: ApiTokenItem[] }) {
         </Button>
       </div>
 
-      <div role="group" aria-label="Claude" className="flex items-center gap-3.5 rounded-2xl border border-line p-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
-          <Sparkles className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[15px] font-semibold text-ink">Claude</span>
-            {claude?.lastUsedAt && <Badge tone="success">Connected</Badge>}
+      <div role="group" aria-label="Claude" className="rounded-2xl border border-line p-4">
+        <div className="flex items-center gap-3.5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
+            <Sparkles className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[15px] font-semibold text-ink">Claude</span>
+              {claudeConnected && <Badge tone="success">Connected</Badge>}
+            </div>
+            <p className="mt-0.5 text-[13px] text-ink-3">Search, edit and reorganize your memories in chats with Claude (MCP)</p>
           </div>
-          <p className="mt-0.5 text-[13px] text-ink-3">Search, edit and reorganize your memories from Claude Code (MCP)</p>
+          <Button size="sm" variant="outline" loading={busy && !naming && !revoking} onClick={() => create(CLAUDE_TOKEN_NAME)}>
+            {claude ? 'New token' : 'Connect'}
+          </Button>
         </div>
-        <Button size="sm" variant="outline" loading={busy && !naming && !revoking} onClick={() => create(CLAUDE_TOKEN_NAME)}>
-          {claude ? 'New token' : 'Connect'}
-        </Button>
+        {origin && (
+          <div className="mt-3 border-t border-line pt-3">
+            <p className="text-[13px] text-ink-2">
+              <span className="font-medium text-ink">claude.ai and Claude Desktop:</span> Settings → Connectors → Add custom connector, with this URL. You’ll be
+              asked to allow access here.
+            </p>
+            <div className="mt-2 flex items-center gap-2">
+              <code data-testid="connector-url" className="min-w-0 flex-1 truncate rounded-xl border border-line bg-surface-2 px-3 py-2 font-mono text-[13px] text-ink">
+                {origin}/api/mcp
+              </code>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label="Copy connector URL"
+                icon={copiedUrl ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
+                onClick={() => {
+                  navigator.clipboard?.writeText(`${origin}/api/mcp`).catch(() => undefined);
+                  setCopiedUrl(true);
+                }}
+              />
+            </div>
+            <p className="mt-2 text-xs text-ink-3">
+              Claude Code: <span className="font-mono">claude mcp add --transport http --scope user total-recall {origin}/api/mcp</span>, then{' '}
+              <span className="font-mono">/mcp</span> → Authenticate. Or press Connect for a command with its own token.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-line p-4">
@@ -679,6 +716,7 @@ function ExtensionAndTokens({ initial }: { initial: ApiTokenItem[] }) {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
                     {t.client === 'android' && <Smartphone aria-label="Phone" className="size-3.5 shrink-0 text-ink-3" />}
+                    {t.oauth && <Sparkles aria-label="Connected app" className="size-3.5 shrink-0 text-ink-3" />}
                     <span className="truncate">{t.name}</span>
                   </div>
                   <div className="mt-0.5 text-xs text-ink-3">

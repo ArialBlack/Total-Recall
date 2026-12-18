@@ -50,7 +50,8 @@ test('no token, a wrong token or a GET — refused before MCP', async ({ request
 
   const wrong = await request.post('/api/mcp', { headers: bearer('tr_not-a-real-token'), data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
   expect(wrong.status()).toBe(401);
-  expect(await wrong.json()).toEqual({ error: 'Invalid or revoked API token' });
+  expect(await wrong.json()).toEqual({ error: 'Invalid, expired or revoked token' });
+  expect(wrong.headers()['www-authenticate']).toContain('error="invalid_token"');
 
   const user = await createUser();
   const token = await createApiToken(user.id, 'Claude (MCP)');
@@ -159,7 +160,7 @@ test('the Claude card in Settings makes a token and shows the command that conne
   await seedMemory(user.id, { title: 'Found through Claude' });
   await signIn(page, user, '/settings');
   const card = page.locator('#settings-integrations').getByRole('group', { name: 'Claude', exact: true });
-  await card.getByRole('button', { name: 'Connect' }).click();
+  await card.getByRole('button', { name: 'Connect', exact: true }).click();
 
   const reveal = page.getByRole('dialog', { name: 'Connect Claude' });
   const origin = new URL(page.url()).origin;

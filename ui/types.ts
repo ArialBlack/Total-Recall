@@ -405,6 +405,8 @@ export interface ApiTokenItem {
   prefix: string;
   /** The app that signed in with it (the Android app); none — made by hand */
   client?: 'android';
+  /** A connection made over OAuth (claude.ai): renews itself, works with MCP only */
+  oauth?: boolean;
   lastUsedAt?: string;
   createdAt: string;
 }

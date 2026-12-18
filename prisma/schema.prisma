@@ -43,6 +43,7 @@ model User {
   telegramLinkCodes TelegramLinkCode[]
   passwordResets    PasswordReset[]
   deviceCodes       DeviceCode[]
+  oauthCodes        OAuthCode[]
 
   @@map("users")
 }
@@ -488,10 +489,53 @@ model ApiToken {
   lastUsedAt DateTime?
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// OAuth (claude.ai…): the client it was issued to. Such a token works on /api/mcp only
+  oauthClientId    String?
+  /// An OAuth access token expires (an hour); its refresh token (rotated on each use) makes the next one
+  expiresAt        DateTime?
+  refreshHash      String?      @unique
+  refreshExpiresAt DateTime?
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oauthClient      OAuthClient? @relation(fields: [oauthClientId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("api_tokens")
+}
+
+/// An OAuth client of the MCP server (claude.ai, Claude Desktop…): registered by itself (RFC 7591)
+/// or known by the URL of its metadata document (CIMD — then `clientId` is that URL)
+model OAuthClient {
+  id           String      @id @default(cuid())
+  clientId     String      @unique
+  name         String
+  redirectUris String[]
+  /// sha256 of the client secret; null — a public client (PKCE alone)
+  secretHash   String?
+  /// CIMD: when the document was last read
+  fetchedAt    DateTime?
+  createdAt    DateTime    @default(now())
+  codes        OAuthCode[]
+  tokens       ApiToken[]
+
+  @@map("oauth_clients")
+}
+
+/// A one-time authorization code (10 minutes), traded with the PKCE verifier for tokens
+model OAuthCode {
+  id          String      @id @default(cuid())
+  codeHash    String      @unique
+  clientId    String
+  userId      String
+  redirectUri String
+  challenge   String
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime    @default(now())
+  client      OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("oauth_codes")
 }
 
 /// "Forgot password": a one-time link from an email. Only the token's sha256 is stored.

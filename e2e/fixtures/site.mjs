@@ -76,6 +76,20 @@ const server = http.createServer((req, res) => {
   if (path === '/gadget') return send(200, 'text/html; charset=utf-8', gadget);
   if (path === '/cp1251') return send(200, 'text/html', cyrillic);
   if (path === '/essay') return send(200, 'text/html; charset=utf-8', essay);
+  // An OAuth client known by its metadata document (CIMD): its client_id is this URL
+  if (path === '/oauth-client.json') {
+    return send(
+      200,
+      'application/json',
+      JSON.stringify({
+        client_id: `http://localhost:${PORT}/oauth-client.json`,
+        client_name: 'Fixture MCP app',
+        redirect_uris: ['https://app.example/callback'],
+        token_endpoint_auth_method: 'none',
+        grant_types: ['authorization_code', 'refresh_token'],
+      }),
+    );
+  }
   if (path === '/to-private') return send(302, 'text/plain', '', { Location: 'http://127.0.0.1:7432/' });
   if (images[path]) return send(200, 'image/png', images[path]);
   send(404, 'text/plain', 'not found');

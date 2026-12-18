@@ -123,12 +123,45 @@ A responsive interface for desktop and phone, with light, dark and system themes
 | **Telegram bot** | Send the bot a link, a note, a photo, an album or a file — it becomes a memory and the bot replies with a link to it. Connect your chat with a one-time code from Settings. [Learn more](telegram-bot/README.md) |
 | **Chrome extension** | Save the open page with a note, or right-click to save a link, a selected quote, an image, a chosen part of an article, or a whole X / Twitter thread. [Learn more](chrome-extension/README.md) |
 | **Android app** | Share anything from any app — a link, text, photos, a file — and it's saved in the background, offline too. Browse the feed, collections and search, edit notes. Sign in through your browser. [Learn more](docs/android.md) — and see [the note below](#a-note-on-the-android-app). |
-| **Claude (MCP)** | Your memories as an MCP server at `/api/mcp`: ask Claude Code to find things, tidy up tags, sort the unsorted into collections or edit a note. **Settings → Integrations → Claude → Connect** gives the one-line `claude mcp add …` command with its own token. |
+| **Claude (MCP)** | Your memories as an MCP server: ask Claude to find things, tidy up tags, sort the unsorted into collections or edit a note — in Claude Code, claude.ai or Claude Desktop. Connect with a button and a click on "Allow". [How](#ask-claude-about-your-memories-mcp) |
 | **Personal API tokens** | Connect your own scripts and tools; each token acts as you and can be revoked any time. See the [architecture notes](docs/architecture.md). |
 | **AI providers** | Claude (Anthropic) for enrichment, photo descriptions and chat; Voyage AI for search by meaning; Tavily for web search; an optional on-premise vision service ([vision-cpu](vision-cpu/README.md): Florence-2 for descriptions and NudeNet for nudity detection, on the CPU) for photos the main model declines. Every part is optional. |
 | **Google sign-in and email** | Sign in with Google or a password; "Forgot password" letters over any SMTP server. Private by default: sign-up for anyone is one setting away ([how](docs/self-hosting.md#sign-up)). |
 
 ![Integrations in Settings](docs/screenshots/settings-integrations.png)
+
+### Ask Claude about your memories (MCP)
+
+Total Recall is an [MCP](https://modelcontextprotocol.io) server at `https://<your-server>/api/mcp`. Connect it to
+Claude and talk to your archive in any chat: *"what did I save about home servers?"*, *"sort the unsorted
+links into collections"*, *"merge the tags `ai` and `ии`"*, *"add a note to the Lisbon trip"*.
+
+**Tools:** search (by words and by meaning), browse with filters (collection, tag, kind, unsorted, unread,
+to-do), read a memory in full; edit a memory (title, note, text, category, tags, collections, favorite,
+to-do); add many memories to collections or tag them at once; create, rename and delete collections; rename,
+merge and delete tags; save a new note or link; delete memories (the assistant is told to ask you first).
+Read-only and destructive tools are marked as such, so the client can ask before each change.
+
+**Connect:**
+
+- **Claude Code** — one command, then sign in through the browser:
+  ```bash
+  claude mcp add --transport http --scope user total-recall https://<your-server>/api/mcp
+  ```
+  In a new session run `/mcp` → `total-recall` → **Authenticate**: the browser opens Total Recall, you sign
+  in and press **Allow**. Without a browser at hand, Settings → Integrations → Claude → **Connect** gives the
+  same command with a personal token instead.
+- **claude.ai and Claude Desktop** — Settings → Connectors → **Add custom connector** with the URL above
+  (Settings → Integrations → Claude shows it with a copy button), then **Allow**. claude.ai connects from
+  Anthropic's cloud, so the server must be reachable from the internet over HTTPS — a `localhost` install
+  works with Claude Code only.
+- **Any other MCP client** — Streamable HTTP; OAuth 2.1 or `Authorization: Bearer tr_…` with a personal token.
+
+**Access:** every connection is listed in Settings → Integrations and stops working the moment you revoke
+it. Under the hood it's OAuth 2.1 as the MCP spec wants it: discovery from the 401
+(`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`), clients registered on
+the fly (RFC 7591) or known by a metadata document (CIMD), PKCE S256, access tokens for an hour and refresh
+tokens that rotate on every use. These tokens work on `/api/mcp` only, not on the REST API.
 
 ### A note on the Android app
 

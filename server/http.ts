@@ -53,6 +53,8 @@ export function route<P = Record<string, never>>(handler: Handler<P>, opts: { se
         const raw = /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1];
         const found = raw ? await userForToken(raw) : null;
         if (!found) return jsonError(401, 'Invalid or revoked API token');
+        // Issued to an MCP client over OAuth: its audience is /api/mcp, not the REST API
+        if (found.oauth) return jsonError(403, 'This token works with MCP only');
         if (opts.sessionOnly) return jsonError(403, 'API tokens can’t do this — sign in on the website');
         rateLimit(`token:${found.tokenId}`, LIMITS.token);
         userId = found.userId;

@@ -29,5 +29,6 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ['/((?!api/|_next/|favicon\\.ico|.*\\.(?:png|jpe?g|gif|svg|webp|ico|txt|woff2?)$).*)'],
+  // .well-known: OAuth metadata for MCP clients, public
+  matcher: ['/((?!api/|_next/|\\.well-known/|favicon\\.ico|.*\\.(?:png|jpe?g|gif|svg|webp|ico|txt|woff2?)$).*)'],
 };
