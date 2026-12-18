@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { CalendarRange, FolderPlus, Hash, LayoutDashboard, LayoutGrid, List, Rows3, ShoppingBag, Trash2, X } from 'lucide-react';
 import type { Collection, Memory, MemoryKind, MemoryQuery } from '../types';
 import { dayGroupLabel, groupByDay } from '../lib/format';
-import { MemoryCard, MemoryRow, type MemoryCardProps } from './MemoryCard';
+import { MemoryCard, MemoryRow, showsSummary, type MemoryCardProps } from './MemoryCard';
 import { PhotoMonths, PhotoWall, memoryImages } from './Gallery';
 import { ShoppingBoard } from './Shopping';
 import { Button, IconButton } from '../primitives/Button';
@@ -75,7 +75,9 @@ function estimateHeight(m: Memory) {
   else if (imgs > 1) h += 195;
   else if (m.image) h += m.kind === 'image' ? 260 / (m.imageAspect ?? 1) : m.kind === 'product' ? 260 : 160;
   if (m.kind === 'file') h += 70;
-  if (m.excerpt) h += m.kind === 'note' || m.kind === 'answer' ? 90 : 40;
+  // The whole AI summary: about 40 characters a line of 20px in a column
+  if (showsSummary(m)) h += 6 + Math.ceil(m.summary!.trim().length / 40) * 20;
+  else if (m.excerpt) h += m.kind === 'note' || m.kind === 'answer' ? 90 : 40;
   if (m.todo) h += 44;
   if (m.status !== 'ready') h += 36;
   return h;

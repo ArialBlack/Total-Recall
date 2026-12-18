@@ -273,3 +273,18 @@ test('categories: the standard ones plus the user’s own', async ({ page }) => 
   await expect(page.getByRole('menuitem', { name: 'Music' })).toBeVisible();
   expect(m.category).toBe('Gardening');
 });
+
+test('the feed card shows the whole AI summary, not two lines of it', async ({ page }) => {
+  const user = await createUser();
+  await signIn(page, user);
+  const summary =
+    'A long summary of a page about something. It goes on for a while to describe the thing. ' +
+    'Then it says why it is worth keeping. And it ends with one more sentence at the very end.';
+  await seedMemory(user.id, { kind: 'link', title: 'Long summary page', url: 'https://example.com/long', excerpt: 'Short slogan', summary });
+  await page.goto('/');
+  const text = page.locator('article', { hasText: 'Long summary page' }).getByText(summary);
+  await expect(text).toBeVisible();
+  // Not cut: the paragraph is as tall as its text, more than two lines
+  expect(await text.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  expect(await text.evaluate((el) => el.clientHeight)).toBeGreaterThan(40);
+});

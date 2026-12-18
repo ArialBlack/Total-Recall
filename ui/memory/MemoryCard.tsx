@@ -52,8 +52,12 @@ export function Highlight({ text }: { text: string }) {
  * description is often a slogan, and X gives none); a note or an answer keeps its own words
  */
 export function cardText(memory: Memory): string | undefined {
-  if (memory.kind === 'note' || memory.kind === 'answer') return memory.excerpt;
-  return memory.summary?.trim() || memory.excerpt;
+  return showsSummary(memory) ? memory.summary!.trim() : memory.excerpt;
+}
+
+/** The card shows the AI summary, and all of it (a few sentences): not a note, not an answer */
+export function showsSummary(memory: Memory): boolean {
+  return memory.kind !== 'note' && memory.kind !== 'answer' && !!memory.summary?.trim();
 }
 
 function Cover({ memory }: { memory: Memory }) {
@@ -252,7 +256,7 @@ export function MemoryCard({
               className={cn(
                 'text-[13px] leading-5 text-ink-2',
                 isAnswer ? 'line-clamp-4' : 'mt-1.5',
-                isNote ? 'line-clamp-5' : !isAnswer && 'line-clamp-2'
+                isNote ? 'line-clamp-5' : !isAnswer && !showsSummary(memory) && 'line-clamp-2'
               )}
             >
               {text}
