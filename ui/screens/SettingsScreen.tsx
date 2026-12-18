@@ -18,6 +18,7 @@ import {
   Send,
   ShieldAlert,
   Smartphone,
+  Sparkles,
   Sun,
   User as UserIcon,
   Mail,
@@ -494,6 +495,13 @@ const DEMO_TOKENS: ApiTokenItem[] = [
 ];
 
 const EXTENSION_TOKEN_NAME = 'Chrome extension';
+const CLAUDE_TOKEN_NAME = 'Claude (MCP)';
+
+type RevealFor = 'extension' | 'claude' | 'token';
+
+/** The command that connects Claude Code to this server's MCP endpoint */
+const claudeCommand = (server: string, token: string) =>
+  `claude mcp add --transport http total-recall ${server}/api/mcp --header "Authorization: Bearer ${token}"`;
 
 const DEMO_TELEGRAM: TelegramStatus = {
   enabled: true,
@@ -505,23 +513,39 @@ const DEMO_TELEGRAM: TelegramStatus = {
 };
 
 /** Shown once after a token is made: copy it now */
-function TokenReveal({ token, forExtension, onClose }: { token: NewApiToken | null; forExtension: boolean; onClose: () => void }) {
-  const [copied, setCopied] = useState<'token' | 'server' | null>(null);
+function TokenReveal({ token, kind, onClose }: { token: NewApiToken | null; kind: RevealFor; onClose: () => void }) {
+  const [copied, setCopied] = useState<'token' | 'server' | 'command' | null>(null);
   const server = typeof window === 'undefined' ? '' : window.location.origin;
-  const copy = (what: 'token' | 'server', text: string) => {
+  const forExtension = kind === 'extension';
+  const copy = (what: 'token' | 'server' | 'command', text: string) => {
     navigator.clipboard?.writeText(text).catch(() => undefined);
     setCopied(what);
   };
+  const copyIcon = (what: 'token' | 'server' | 'command') => (copied === what ? <Check className="size-4 text-success" /> : <Copy className="size-4" />);
   return (
     <Dialog
       open={!!token}
       onClose={onClose}
-      title={forExtension ? 'Connect the extension' : 'Your new token'}
+      title={forExtension ? 'Connect the extension' : kind === 'claude' ? 'Connect Claude' : 'Your new token'}
       description="Copy the token now — it won’t be shown again. Anyone with it can read and add your memories."
       footer={<Button onClick={onClose}>Done</Button>}
     >
       {token && (
         <div className="space-y-4">
+          {kind === 'claude' && server && (
+            <div>
+              <p className="mb-2 text-[13px] text-ink-2">Run this in a terminal — Claude Code can then search and organize your memories:</p>
+              <div className="flex items-start gap-2">
+                <code data-testid="claude-command" className="min-w-0 flex-1 break-all rounded-xl border border-line bg-surface-2 px-3 py-2.5 font-mono text-[13px] text-ink">
+                  {claudeCommand(server, token.token)}
+                </code>
+                <Button variant="outline" aria-label="Copy command" icon={copyIcon('command')} onClick={() => copy('command', claudeCommand(server, token.token))} />
+              </div>
+              <p className="mt-2 text-xs text-ink-3">
+                Other MCP clients: the server is <span className="font-mono">{server}/api/mcp</span> (Streamable HTTP), the token goes in the Authorization header.
+              </p>
+            </div>
+          )}
           {forExtension && (
             <ol className="space-y-1.5 text-[13px] text-ink-2">
               <li>1. Open the extension’s options (right-click its icon → Options)</li>
@@ -535,7 +559,7 @@ function TokenReveal({ token, forExtension, onClose }: { token: NewApiToken | nu
                 <code className="min-w-0 flex-1 truncate rounded-xl border border-line bg-surface-2 px-3 py-2.5 font-mono text-[13px] text-ink">
                   {server}
                 </code>
-                <Button variant="outline" aria-label="Copy server address" icon={copied === 'server' ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} onClick={() => copy('server', server)} />
+                <Button variant="outline" aria-label="Copy server address" icon={copyIcon('server')} onClick={() => copy('server', server)} />
               </div>
             </div>
           )}
@@ -545,7 +569,7 @@ function TokenReveal({ token, forExtension, onClose }: { token: NewApiToken | nu
               <code data-testid="new-token" className="min-w-0 flex-1 break-all rounded-xl border border-line bg-surface-2 px-3 py-2.5 font-mono text-[13px] text-ink">
                 {token.token}
               </code>
-              <Button variant="outline" aria-label="Copy token" icon={copied === 'token' ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} onClick={() => copy('token', token.token)} />
+              <Button variant="outline" aria-label="Copy token" icon={copyIcon('token')} onClick={() => copy('token', token.token)} />
             </div>
           </div>
         </div>
@@ -598,6 +622,9 @@ function ExtensionAndTokens({ initial }: { initial: ApiTokenItem[] }) {
   };
 
   const extension = tokens.find((t) => t.name === EXTENSION_TOKEN_NAME);
+  const claude = tokens.find((t) => t.name === CLAUDE_TOKEN_NAME);
+  const revealFor: RevealFor =
+    revealed?.item.name === EXTENSION_TOKEN_NAME ? 'extension' : revealed?.item.name === CLAUDE_TOKEN_NAME ? 'claude' : 'token';
 
   return (
     <>
@@ -617,13 +644,29 @@ function ExtensionAndTokens({ initial }: { initial: ApiTokenItem[] }) {
         </Button>
       </div>
 
+      <div role="group" aria-label="Claude" className="flex items-center gap-3.5 rounded-2xl border border-line p-4">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
+          <Sparkles className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-[15px] font-semibold text-ink">Claude</span>
+            {claude?.lastUsedAt && <Badge tone="success">Connected</Badge>}
+          </div>
+          <p className="mt-0.5 text-[13px] text-ink-3">Search, edit and reorganize your memories from Claude Code (MCP)</p>
+        </div>
+        <Button size="sm" variant="outline" loading={busy && !naming && !revoking} onClick={() => create(CLAUDE_TOKEN_NAME)}>
+          {claude ? 'New token' : 'Connect'}
+        </Button>
+      </div>
+
       <div className="rounded-2xl border border-line p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[15px] font-semibold text-ink">
               <KeyRound className="size-4 text-ink-3" /> API tokens
             </div>
-            <p className="mt-0.5 text-[13px] text-ink-3">For the extension, the Android app and your own scripts. A token acts as you — keep it secret.</p>
+            <p className="mt-0.5 text-[13px] text-ink-3">For the extension, the Android app, Claude and your own scripts. A token acts as you — keep it secret.</p>
           </div>
           <Button size="sm" variant="outline" icon={<Plus className="size-4" />} onClick={() => setNaming(true)}>
             New token
@@ -652,7 +695,7 @@ function ExtensionAndTokens({ initial }: { initial: ApiTokenItem[] }) {
         )}
       </div>
 
-      <TokenReveal token={revealed} forExtension={revealed?.item.name === EXTENSION_TOKEN_NAME} onClose={() => setRevealed(null)} />
+      <TokenReveal token={revealed} kind={revealFor} onClose={() => setRevealed(null)} />
 
       <Dialog
         open={naming}
