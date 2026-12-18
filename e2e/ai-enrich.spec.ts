@@ -130,8 +130,13 @@ test('a link is enriched from its page; reindexing keeps one set of chunks', asy
   expect(suggestedTags(m)).toEqual(expect.arrayContaining(['article', 'fixture']));
   expect(m.chunks.map((c) => c.content).join(' ')).toContain('quick brown fox');
   expect(m.chunks[0].content).toMatch(/^Fixture article\n/);
-  // The site's description stays the card's excerpt: AI doesn't overwrite it
+  // The site's description stays the excerpt: AI doesn't overwrite it
   expect(m.excerpt).toBe('An article made for tests');
+  // …but the feed card shows the AI summary once there is one (the whole text: not the excerpt)
+  expect(m.summary).not.toBe(m.excerpt);
+  await page.goto('/');
+  const card = page.locator('article', { hasText: 'Fixture article' }).first();
+  await expect(card.getByText(m.summary!, { exact: true })).toBeVisible();
 
   // Reindex from the memory page: read again, enriched again, the chunks replaced
   await page.goto(`/m/${id}`);

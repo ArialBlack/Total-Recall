@@ -47,6 +47,15 @@ export function Highlight({ text }: { text: string }) {
   );
 }
 
+/**
+ * The card's text: the AI summary once there is one (it says what the thing is; a page's own
+ * description is often a slogan, and X gives none); a note or an answer keeps its own words
+ */
+export function cardText(memory: Memory): string | undefined {
+  if (memory.kind === 'note' || memory.kind === 'answer') return memory.excerpt;
+  return memory.summary?.trim() || memory.excerpt;
+}
+
 function Cover({ memory }: { memory: Memory }) {
   const images = memoryImages(memory);
   if (!images.length) return null;
@@ -140,6 +149,7 @@ export function MemoryCard({
   const contacts = contactsProp ?? app?.contacts ?? [];
   const isNote = memory.kind === 'note';
   const isAnswer = memory.kind === 'answer';
+  const text = cardText(memory);
   const memoryCollections = collections.filter((c) => memory.collectionIds.includes(c.id));
   const people = contactsByIds(contacts, memory.forContactIds);
   const [todoDone, setTodoDone] = useState(!!memory.todo?.done);
@@ -237,7 +247,7 @@ export function MemoryCard({
             <Highlight text={memory.highlight} />
           </p>
         ) : (
-          memory.excerpt && (
+          text && (
             <p
               className={cn(
                 'text-[13px] leading-5 text-ink-2',
@@ -245,7 +255,7 @@ export function MemoryCard({
                 isNote ? 'line-clamp-5' : !isAnswer && 'line-clamp-2'
               )}
             >
-              {memory.excerpt}
+              {text}
             </p>
           )
         )}

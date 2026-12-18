@@ -24,7 +24,7 @@ import type { NavKey } from '../layout/AppShell';
 import { Chip, EmptyState, Segmented, SectionTitle, Skeleton, Tag } from '../primitives/Display';
 import { Button, IconButton } from '../primitives/Button';
 import { Menu, MenuItem } from '../primitives/Overlay';
-import { Highlight, MemoryCard } from '../memory/MemoryCard';
+import { Highlight, MemoryCard, cardText } from '../memory/MemoryCard';
 import { KindIcon, kindMeta } from '../memory/kind';
 import { ChatBubble, SaveAnswerButton } from '../features/ChatPanel';
 import { domain, formatRelative, plural } from '../lib/format';
@@ -264,10 +264,10 @@ function ResultRow({ m, collections, onOpen }: { m: Memory; collections: AppData
           <span className="shrink-0">{formatRelative(m.createdAt)}</span>
         </div>
         <h3 className="mt-1 line-clamp-1 text-[15px] font-semibold text-ink group-hover:text-accent">{m.title}</h3>
-        {(m.highlight || m.excerpt) && (
+        {(m.highlight || cardText(m)) && (
           <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-ink-2">
-            {/* The words matched only the title: the usual description */}
-            {m.highlight ? <Highlight text={m.highlight} /> : m.excerpt}
+            {/* The words matched only the title: the card's usual text */}
+            {m.highlight ? <Highlight text={m.highlight} /> : cardText(m)}
           </p>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
