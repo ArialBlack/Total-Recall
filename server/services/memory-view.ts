@@ -2,6 +2,7 @@ import 'server-only';
 import type { Prisma } from '@prisma/client';
 import type { ChatMessage, Memory as MemoryView, MemoryImage } from '@/ui/types';
 import { sanitizeContent, textToHtml } from '../html';
+import { isXPlaceholderTitle, xTitleFromUrl } from '../extract/x';
 
 /**
  * The one place where a database memory becomes the `Memory` view model from ui/types.ts.
@@ -59,6 +60,9 @@ function dueOf(m: Pick<MemoryRow, 'todoDue' | 'todoDueTime'>) {
 
 /** What the user sees as the title: their own, else the file name, the first line, the domain */
 export function titleOf(m: Pick<MemoryRow, 'title' | 'kind' | 'contentText' | 'url'> & { assets: { fileName: string | null }[] }) {
+  // A post on X saved from X's empty page has "X" for a title: the author from the link says more
+  const fromX = m.url && isXPlaceholderTitle(m.title) ? xTitleFromUrl(m.url) : undefined;
+  if (fromX) return fromX;
   if (m.title.trim()) return m.title.trim();
   // A document's text was extracted, not written by the user: its file name is what they recognize
   const file = m.assets.find((a) => a.fileName);

@@ -27,6 +27,13 @@ export function xStatusId(url: string): string | undefined {
   return new URL(url).pathname.match(/\/status(?:es)?\/(\d{1,25})(?:\/|$)/)?.[1];
 }
 
+/** "@user on X" from the link itself: a title for a post saved as a bare "X" */
+export function xTitleFromUrl(url: string): string | undefined {
+  if (!xStatusId(url)) return undefined;
+  const user = new URL(url).pathname.split('/')[1];
+  return user && user !== 'i' ? `@${user} on X` : undefined;
+}
+
 /** X's own titles when it shows nothing: the page is empty, not the post */
 export const isXPlaceholderTitle = (title?: string | null) => !title || /^\s*(x|twitter)\s*$/i.test(title);
 

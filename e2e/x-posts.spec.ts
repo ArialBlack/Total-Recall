@@ -80,6 +80,22 @@ test('a post X never shows fails with a message and a Retry, not an empty "X"', 
   expect(m.title ?? '').not.toBe('X');
 });
 
+test('a post saved as a bare "X" shows its author and its summary without a Reindex', async ({ page }) => {
+  const user = await createUser();
+  await signIn(page, user);
+  await seedMemory(user.id, {
+    kind: 'link',
+    title: 'X',
+    url: 'https://x.com/chalaska/status/5555555555555555555?s=09',
+    contentText: 'Highly inspired by the Blade Runner titles',
+    summary: 'A post about the Blade Runner titles by Antibody.',
+  });
+  await page.goto('/');
+  const card = page.locator('article', { hasText: '@chalaska on X' });
+  await expect(card).toBeVisible();
+  await expect(card.getByText('A post about the Blade Runner titles by Antibody.')).toBeVisible();
+});
+
 test('Reindex replaces the "X" an earlier empty page left for a title', async ({ page }) => {
   const user = await createUser();
   await signIn(page, user);
