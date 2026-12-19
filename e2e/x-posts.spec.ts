@@ -76,8 +76,12 @@ test('a post X never shows fails with a message and a Retry, not an empty "X"', 
   const id = await saveLink(page, `https://x.com/gone/status/${DELETED}`);
   const m = await processed(id, 100_000);
   expect(m.status).toBe('failed');
-  expect(m.error).toBe('X didn’t show the post — try again in a few minutes');
+  // What X answered, in the message: no need to read the server log
+  const message = 'X didn’t show the post (embed data: TweetTombstone; page: empty) — try again in a few minutes';
+  expect(m.error).toBe(message);
   expect(m.title ?? '').not.toBe('X');
+  await page.goto(`/m/${id}`);
+  await expect(page.getByText(message)).toBeVisible();
 });
 
 test('a post saved as a bare "X" shows its author and its summary without a Reindex', async ({ page }) => {

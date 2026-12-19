@@ -62,7 +62,7 @@ interface Tweet {
   note_tweet?: unknown;
 }
 
-/** t.co links → the real ones; the link to the post's own photo goes (the photo is the cover) */
+/** t.co links в†’ the real ones; the link to the post's own photo goes (the photo is the cover) */
 function plainText(t: Tweet): string {
   let text = t.text ?? '';
   for (const u of t.entities?.urls ?? []) text = text.split(u.url).join(u.expanded_url ?? u.display_url ?? u.url);
@@ -76,34 +76,55 @@ const author = (t: Tweet) => {
   return name && handle ? `${name} (${handle})` : (name ?? handle);
 };
 
+/** A log line about a post: `[x] <memory id or "preview"> <post id> вЂ¦` */
+export const xLog = (who: string, id: string, what: string) => console.log(`[x] ${who} post ${id} ${what}`);
+
+/** Why there was no post: for the log and for the error the user sees */
+export type XResult = { post: ParsedPage & { truncated: boolean }; reason?: undefined } | { post?: undefined; reason: string };
+
+const kb = (n: number) => `${Math.round(n / 1024)} KB`;
+
 /**
- * The post from the embed data, as a page would give it; undefined when there is none
- * (deleted, private, the endpoint down): the caller reads the page instead.
+ * The post from the embed data, as a page would give it; a reason when there is none (deleted,
+ * private, the endpoint refused): the caller reads the page instead.
  */
-export async function fetchTweet(id: string): Promise<(ParsedPage & { truncated: boolean }) | undefined> {
+export async function fetchTweet(id: string, who = '-'): Promise<XResult> {
   const base = process.env.X_SYNDICATION_URL || 'https://cdn.syndication.twimg.com';
+  const started = Date.now();
   let t: Tweet;
+  let body = '';
   try {
     const res = await safeFetch(`${base}/tweet-result?id=${id}&lang=en&token=${token(id)}`, { accept: 'application/json', timeoutMs: 10_000 });
-    t = JSON.parse(res.body.toString('utf8')) as Tweet;
+    body = res.body.toString('utf8');
+    t = JSON.parse(body) as Tweet;
   } catch (e) {
-    console.warn('[x] embed data', id, e instanceof Error ? e.message : e);
-    return undefined;
+    const reason = e instanceof SyntaxError ? `not JSON: ${body.slice(0, 120).replace(/\s+/g, ' ')}` : e instanceof Error ? e.message : String(e);
+    xLog(who, id, `embed data: ${reason} (${Date.now() - started} ms)`);
+    return { reason: `embed data: ${reason}` };
   }
   if (t.__typename && t.__typename !== 'Tweet') {
-    console.warn('[x] embed data', id, t.__typename);
-    return undefined;
+    // TweetTombstone: deleted, or from a protected account
+    xLog(who, id, `embed data: ${t.__typename}`);
+    return { reason: `embed data: ${t.__typename}` };
   }
   const text = plainText(t);
-  const who = author(t);
-  if (!text && !who) return undefined;
+  const author_ = author(t); // not `who`: that is the log's label
+  if (!text && !author_) {
+    xLog(who, id, `embed data: no post in the answer: ${body.slice(0, 160).replace(/\s+/g, ' ') || '(empty)'}`);
+    return { reason: 'embed data: no post in the answer' };
+  }
 
   const quoted = t.quoted_tweet ? plainText(t.quoted_tweet) : '';
   const image =
     t.mediaDetails?.find((m) => m.media_url_https)?.media_url_https ?? t.photos?.find((p) => p.url)?.url ?? t.video?.poster;
-  return {
+  xLog(
+    who,
+    id,
+    `embed data: ok, ${text.length} chars${image ? ', picture' : ''}${quoted ? ', quote' : ''}${t.note_tweet ? ', long post' : ''} (${Date.now() - started} ms)`,
+  );
+  return { post: {
     url: `https://x.com/${t.user?.screen_name ?? 'i'}/status/${id}`,
-    title: who ? `${who} on X` : undefined,
+    title: author_ ? `${author_} on X` : undefined,
     description: text || undefined,
     siteName: 'x.com',
     image,
@@ -111,35 +132,47 @@ export async function fetchTweet(id: string): Promise<(ParsedPage & { truncated:
       .filter(Boolean)
       .join('\n\n'),
     truncated: !!t.note_tweet,
-  };
+  } };
+}
+
+/** What X's page of a post was, for the log: "HTTP 200, 245 KB, title "X", no description" */
+export function describeXPage(res: { status: number; body: Buffer }, page: ParsedPage) {
+  const title = page.title ? `title "${page.title.slice(0, 60)}"` : 'no title';
+  return `HTTP ${res.status}, ${kb(res.body.length)}, ${title}, ${page.description ? `description ${page.description.length} chars` : 'no description'}`;
 }
 
 /**
  * The post for a link to it: the embed data, and for a long post (cut short there) the text of
- * its page when the page has more of it. Undefined without embed data: the caller reads the page.
+ * its page when the page has more of it. Without embed data, the reason: the caller reads the page.
  */
-export async function readXPost(id: string, url: string, timeoutMs = 15_000): Promise<ParsedPage | undefined> {
-  const tweet = await fetchTweet(id);
-  if (!tweet?.truncated) return tweet;
+export async function readXPost(id: string, url: string, who = '-', timeoutMs = 15_000): Promise<XResult> {
+  const result = await fetchTweet(id, who);
+  const tweet = result.post;
+  if (!tweet?.truncated) return result;
   try {
     const res = await safeFetch(xPageUrl(url), { timeoutMs });
     const page = parsePage(decodeHtml(res.body, res.contentType), res.url);
+    xLog(who, id, `page of the long post: ${describeXPage(res, page)}`);
     const full = page.description;
     if (!isEmptyXPage(page) && full && full.length > (tweet.description?.length ?? 0)) {
-      return { ...tweet, description: full, text: tweet.text?.replace(tweet.description ?? '', full) || full };
+      return { post: { ...tweet, description: full, text: tweet.text?.replace(tweet.description ?? '', full) || full } };
     }
   } catch (e) {
-    console.warn('[x] long post page', id, e instanceof Error ? e.message : e);
+    xLog(who, id, `page of the long post: ${e instanceof Error ? e.message : e}`);
   }
-  return tweet;
+  return result;
 }
 
-/** The post's page without tracking (?s=09, ?t=…), at X_PAGE_ORIGIN in tests */
+/** The post's page without tracking (?s=09, ?t=вЂ¦), at X_PAGE_ORIGIN in tests */
 export function xPageUrl(url: string): string {
   const u = new URL(url);
   const origin = process.env.X_PAGE_ORIGIN;
   return origin ? `${origin}${u.pathname}` : `https://x.com${u.pathname}`;
 }
 
-/** Temporary: tried again by the queue; the message stays if every try got the empty page */
-export const emptyXPageError = () => new FetchError('X didn’t show the post — try again in a few minutes', false);
+/**
+ * Temporary: tried again by the queue; the message stays if every try got nothing. It says what
+ * X answered: "X didnвЂ™t show the post (embed data: вЂ¦; page: empty) вЂ” try again in a few minutes"
+ */
+export const emptyXPageError = (embed?: string, page = 'empty') =>
+  new FetchError(`X didnвЂ™t show the post (${[embed, `page: ${page}`].filter(Boolean).join('; ')}) вЂ” try again in a few minutes`, false);

@@ -190,6 +190,7 @@ export async function createMemory(userId: string, input: unknown, files: Upload
     throw e;
   }
 
+  console.log(`[capture] ${memory.id} new ${memory.kind} from ${source}${files.length ? `, ${files.length} files` : ''}${ready ? ', straight to AI' : ''}`);
   // A note is ready at once and goes straight to AI; the rest get there after processing
   if (ready) await enqueueAi(memory.id);
   else await queue(memory.id);
@@ -220,6 +221,7 @@ export async function reprocessMemory(userId: string, memoryId: string): Promise
     // Photos are described again
     prisma.asset.updateMany({ where: { memoryId: m.id, kind: 'image' }, data: { caption: null } }),
   ]);
+  console.log(`[capture] ${m.id} retry / reindex of ${m.kind}`);
   if (nothingToRead) await enqueueAi(m.id);
   else await queue(m.id);
   return (await getMemory(userId, m.id))!;
@@ -256,7 +258,7 @@ export async function previewLink(raw: string): Promise<LinkPreview> {
   const url = httpUrl(raw);
   // A post on X: its embed data (the page itself mostly says just "X")
   const statusId = xStatusId(url);
-  const tweet = statusId ? await readXPost(statusId, url, 8000) : undefined;
+  const tweet = statusId ? (await readXPost(statusId, url, 'preview', 8000)).post : undefined;
   if (tweet) return { url, title: tweet.title, description: tweet.description, siteName: tweet.siteName, image: tweet.image };
   try {
     const res = await safeFetch(url, { timeoutMs: 8000, maxBytes: 3 * 1024 * 1024 });

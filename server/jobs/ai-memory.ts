@@ -66,6 +66,8 @@ export async function aiMemory(memoryId: string, attempt = 0): Promise<void> {
   if (!first || first.status !== 'ready') return;
   let m: Row = first;
   const settings = (await prisma.userSettings.findUnique({ where: { userId: m.userId } })) ?? DEFAULT_SETTINGS;
+  const started = Date.now();
+  const done: string[] = [];
 
   const steps: [string, (m: Row) => Promise<boolean>][] = [
     ['photos', (x) => photos(x, settings)],
@@ -77,11 +79,13 @@ export async function aiMemory(memoryId: string, attempt = 0): Promise<void> {
     try {
       // A step that changed the memory: the next one sees the change
       if (await step(m)) {
+        done.push(`${name} done`);
         const next = await load(memoryId);
         if (!next) return; // deleted meanwhile
         m = next;
-      }
+      } else done.push(`${name} unchanged`);
     } catch (e) {
+      done.push(`${name} failed`);
       if (e instanceof AiUnavailable && attempt < AI_RETRY_LIMIT) {
         // pg-boss repeats the job later; the steps already done are skipped by their hashes
         retry = e;
@@ -93,6 +97,8 @@ export async function aiMemory(memoryId: string, attempt = 0): Promise<void> {
       }
     }
   }
+  // One line per run: what each step did (unchanged = its input was the same as last time)
+  console.log(`[ai] ${memoryId} ${done.join(', ')}${retry ? ', will try again' : ''} in ${Date.now() - started} ms (try ${attempt + 1})`);
   if (retry) throw retry;
 }
 
@@ -314,5 +320,6 @@ async function index(m: Row): Promise<boolean> {
     // Raw: indexing isn't an edit, updatedAt stays
     await tx.$executeRaw`UPDATE memories SET "indexHash" = ${hash}, "indexedAt" = now() WHERE id = ${m.id}`;
   });
-  return false;
+  // Indexed: "index done" in the log (the last step: nothing after it reloads the memory)
+  return true;
 }

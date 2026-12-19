@@ -6,7 +6,7 @@ import { FetchError, safeFetch } from '../fetch';
 import { RETRY_LIMIT, enqueueAi } from '../queue';
 import { assetKey, storage } from '../storage';
 import { decodeHtml, parsePage, type ParsedPage } from '../extract/page';
-import { emptyXPageError, isEmptyXPage, isXPlaceholderTitle, isXUrl, readXPost, xPageUrl, xStatusId } from '../extract/x';
+import { describeXPage, emptyXPageError, isEmptyXPage, xLog, isXPlaceholderTitle, isXUrl, readXPost, xPageUrl, xStatusId } from '../extract/x';
 import { extractText } from '../extract/files';
 import { COVER_SIZE, THUMB_SIZE, inspectImage, resized, takenAt, toJpeg } from '../extract/images';
 
@@ -28,19 +28,39 @@ type Row = Memory & { assets: Asset[] };
 export async function processMemory(memoryId: string, attempt = 0): Promise<void> {
   const m = await prisma.memory.findUnique({ where: { id: memoryId }, include: { assets: { orderBy: { position: 'asc' } } } });
   if (!m) return; // deleted meanwhile
+  // One line per step, with the memory's id: `docker logs … | grep <id>` tells its story
+  const started = Date.now();
+  const tries = `try ${attempt + 1} of ${RETRY_LIMIT + 1}`;
+  console.log(`[process] ${m.id} start ${m.kind}${m.url ? ` ${shortUrl(m.url)}` : ''}${m.assets.length ? `, ${m.assets.length} files` : ''} (${tries})`);
   try {
     if ((m.kind === 'link' || m.kind === 'product') && m.url) await processLink(m);
     if (m.assets.some((a) => a.kind === 'image')) await processImages(m);
     if (m.kind === 'file') await processFile(m);
     await prisma.memory.updateMany({ where: { id: m.id }, data: { status: 'ready', error: null } });
+    console.log(`[process] ${m.id} ready in ${Date.now() - started} ms, on to AI`);
     await enqueueAi(m.id);
   } catch (e) {
     const permanent = e instanceof JobError || (e instanceof FetchError && e.permanent);
-    if (!permanent && attempt < RETRY_LIMIT) throw e; // pg-boss tries again later
-    if (permanent) console.warn('[process]', m.id, (e as Error).message);
-    else console.error('[process]', m.id, e);
+    const why = e instanceof Error ? e.message : String(e);
+    if (!permanent && attempt < RETRY_LIMIT) {
+      // pg-boss tries again later (15 s, then 30 s)
+      console.warn(`[process] ${m.id} will try again (${tries}): ${why}`);
+      throw e;
+    }
+    if (permanent || e instanceof FetchError) console.warn(`[process] ${m.id} failed (${tries}): ${why}`);
+    else console.error(`[process] ${m.id} failed (${tries})`, e);
     const message = e instanceof JobError || e instanceof FetchError ? e.message : 'Something went wrong while processing';
     await prisma.memory.updateMany({ where: { id: m.id }, data: { status: 'failed', error: message } });
+  }
+}
+
+/** "x.com/user/status/123…" for the log: host and path, no query, not too long */
+function shortUrl(url: string) {
+  try {
+    const u = new URL(url);
+    return (u.hostname.replace(/^www\./, '') + u.pathname).slice(0, 100);
+  } catch {
+    return url.slice(0, 100);
   }
 }
 
@@ -65,16 +85,22 @@ async function processLink(m: Row) {
 
   // A post on X: its embed data first (server/extract/x.ts)
   const statusId = m.kind === 'link' ? xStatusId(m.url!) : undefined;
-  const tweet = statusId ? await readXPost(statusId, m.url!) : undefined;
-  if (tweet) return savePage(m, tweet, { own, untitled });
+  const x = statusId ? await readXPost(statusId, m.url!, m.id) : undefined;
+  if (x?.post) return savePage(m, x.post, { own, untitled });
 
   let res: Awaited<ReturnType<typeof safeFetch>>;
+  const fetchStarted = Date.now();
   try {
     res = await safeFetch(statusId ? xPageUrl(m.url!) : m.url!);
   } catch (e) {
-    if (!own) throw e;
-    console.warn('[process] own content, page not downloaded', m.id, e instanceof Error ? e.message : e);
+    const why = e instanceof Error ? e.message : String(e);
+    if (statusId) xLog(m.id, statusId, `page: ${why}`);
+    if (!own) throw statusId && e instanceof FetchError && !e.permanent ? emptyXPageError(x?.reason, why) : e;
+    console.warn(`[process] ${m.id} own content, page not downloaded: ${why}`);
     return;
+  }
+  if (!statusId) {
+    console.log(`[process] ${m.id} page: HTTP ${res.status}, ${res.contentType.split(';')[0] || 'no type'}, ${Math.round(res.body.length / 1024)} KB (${Date.now() - fetchStarted} ms)`);
   }
   const type = res.contentType.toLowerCase();
   const data: Parameters<typeof prisma.memory.update>[0]['data'] = {};
@@ -89,11 +115,11 @@ async function processLink(m: Row) {
     if (!m.title) data.title = fileNameOf(res.url);
   } else {
     const page = parsePage(decodeHtml(res.body, res.contentType), res.url);
+    if (statusId) xLog(m.id, statusId, `page: ${describeXPage(res, page)} (${Date.now() - fetchStarted} ms)`);
     if (onX && isEmptyXPage(page)) {
       if (own) return;
       // Not a success: the queue tries again a little later
-      console.warn('[process] X sent an empty page', m.id);
-      throw emptyXPageError();
+      throw emptyXPageError(x?.reason);
     }
     return savePage(m, page, { own, untitled });
   }
