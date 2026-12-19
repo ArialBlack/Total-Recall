@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { CheckCircle2, Eye, EyeOff, Lock, Mail, Search, Send, Sparkles } from 'lucide-react';
-import { Logo } from '../layout/AppShell';
+import { CheckCircle2, Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { WireTerrain, TERRAIN_BACKGROUND } from '../layout/WireTerrain';
 import { Button } from '../primitives/Button';
 import { Input, Label } from '../primitives/Field';
-import { photo } from '../mocks/data';
 import { cn } from '../lib/cn';
+import logo from '../assets/logo.png';
 
 export interface LoginScreenProps {
   error?: string;
@@ -37,28 +37,45 @@ export function GoogleIcon() {
   );
 }
 
-const collage = [
-  { src: photo('lisbon', 400, 520), cls: 'left-[6%] top-[10%] w-[38%] -rotate-6' },
-  { src: photo('kyoto', 400, 300), cls: 'right-[6%] top-[6%] w-[44%] rotate-3' },
-  { src: photo('bread', 400, 400), cls: 'left-[14%] bottom-[12%] w-[34%] rotate-2' },
-  { src: photo('snow', 400, 500), cls: 'right-[10%] bottom-[8%] w-[36%] -rotate-3' },
-];
-
-/** The page around the sign-in forms: the form on the left, the illustration on the right */
+/**
+ * The page around the sign-in forms: a flight over a neon landscape, and the
+ * form on a dark glass card — on the left on wide screens, so the sun stays in sight.
+ * Always dark, whatever theme the app is in.
+ */
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid min-h-screen bg-canvas lg:grid-cols-[1fr_1.1fr]">
-      {/* Form */}
-      <div className="flex flex-col px-6 py-8 sm:px-12">
-        <Logo />
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <h1 className="font-display text-[32px] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
-          {subtitle && <p className="mt-2 text-[15px] text-ink-3">{subtitle}</p>}
-          {children}
+    <div className="auth-scene dark relative min-h-screen text-ink"style={{ backgroundColor: TERRAIN_BACKGROUND }}>
+      <WireTerrain className="fixed inset-0" />
+      {/* keeps the form readable over the lines */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 bg-[#0B0420]/45 lg:bg-transparent lg:bg-gradient-to-r lg:from-[#0B0420]/85 lg:via-[#0B0420]/25 lg:to-transparent"
+      />
+      <div className="relative flex min-h-screen flex-col px-4 py-6 sm:px-10 lg:px-[6vw]">
+        <div className="flex flex-1 items-center justify-center py-4 lg:justify-start">
+          <div className="w-full max-w-[420px] rounded-[28px] border border-white/10 bg-[#120a2c]/75 p-7 shadow-[0_30px_90px_-25px_rgba(255,43,214,0.45)] backdrop-blur-xl sm:p-9">
+            <div className="flex items-center gap-3">
+              <img
+                src={logo.src}
+                width={44}
+                height={44}
+                alt=""
+                className="size-11 rounded-xl shadow-[0_0_28px_rgba(255,120,60,0.45)] ring-1 ring-white/15"
+              />
+              <span className="font-display text-[20px] font-semibold tracking-tight text-white">Total Recall</span>
+            </div>
+            <h1 className="mt-8 font-display text-[30px] font-semibold leading-tight tracking-tight text-white">{title}</h1>
+            {subtitle && <p className="mt-2 text-[15px] text-white/60">{subtitle}</p>}
+            {children}
+          </div>
         </div>
-        <p className="text-center text-xs text-ink-3 lg:text-left">© 2026 Total Recall</p>
+        <footer className="flex flex-col items-center gap-1 text-center lg:flex-row lg:items-end lg:justify-between lg:text-left">
+          <p className="text-xs text-white/45">© 2026 Total Recall</p>
+          <p className="hidden font-display text-lg text-white/85 [text-shadow:0_2px_14px_rgba(0,0,0,0.9)] lg:block">
+            Everything that matters, in one place. <span className="text-white/55">Found by meaning, not by keywords.</span>
+          </p>
+        </footer>
       </div>
-      <Illustration />
     </div>
   );
 }
@@ -175,40 +192,5 @@ export function LoginScreen({
             )}
           </p>
     </AuthLayout>
-  );
-}
-
-function Illustration() {
-  return (
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-accent-soft via-surface-2 to-kind-image-soft lg:block">
-        {collage.map((c, i) => (
-          <div key={i} className={cn('absolute overflow-hidden rounded-3xl border-[6px] border-surface shadow-pop', c.cls)}>
-            <img src={c.src} alt="" className="w-full object-cover" />
-          </div>
-        ))}
-        <div className="absolute left-1/2 top-1/2 w-[min(440px,80%)] -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-line bg-surface/95 p-5 shadow-pop backdrop-blur">
-          <div className="flex items-center gap-3 rounded-2xl border border-line bg-canvas px-4 py-3 text-sm text-ink-2">
-            <Search className="size-4 text-ink-3" />
-            where did we eat ramen in Osaka?
-          </div>
-          <div className="mt-4 flex gap-3">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-              <Sparkles className="size-3.5" />
-            </span>
-            <p className="text-sm leading-6 text-ink-2">
-              At <strong className="font-semibold text-ink">Ichiran by Dotonbori</strong> — you saved a photo of the
-              receipt on April 14 and wrote “best tonkotsu of my life”.
-            </p>
-          </div>
-          <div className="mt-4 flex items-center gap-2 border-t border-line pt-3 text-xs text-ink-3">
-            <Send className="size-3.5" />
-            Save from Telegram, your browser, or right here
-          </div>
-        </div>
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-canvas via-canvas/85 to-transparent pb-10 pt-28 text-center">
-          <p className="font-display text-2xl font-semibold text-ink">Everything that matters, in one place.</p>
-          <p className="mt-1 text-sm text-ink-3">Found by meaning, not by keywords.</p>
-        </div>
-      </div>
   );
 }

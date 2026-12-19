@@ -16,6 +16,20 @@ test('a signed-out visitor is sent to the sign-in page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 
+test('the sign-in page flies over a neon landscape and fits a phone', async ({ page }) => {
+  await page.goto('/login');
+  const terrain = page.getByTestId('wire-terrain');
+  await expect(terrain.locator('canvas')).toBeVisible();
+  const viewport = page.viewportSize()!;
+  expect(await terrain.boundingBox()).toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+  await expect(page.locator('img[src*="logo"]')).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test('Google sign-in is hidden when it is not configured', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toHaveCount(0);

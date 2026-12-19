@@ -183,7 +183,8 @@ html.style-glass {
   --glass-hi: rgb(255 255 255 / 0.75);
   --glow: 124 92 255;
 }
-html.style-glass.dark {
+html.style-glass.dark,
+html.style-glass .auth-scene {
   color-scheme: dark;
   --canvas: 13 11 30;
   --surface: 30 26 62;
@@ -369,6 +370,14 @@ html.style-glass.dark h1.font-display {
   background-image: linear-gradient(100deg, #ffffff 0%, #d9ccff 50%, #a58bff 100%);
 }
 html.style-glass .uppercase { letter-spacing: 0.14em; }
+
+/* --- Sign-in pages (AuthLayout): dark glass over the neon landscape, whatever the theme --- */
+html.style-glass .auth-scene .bg-surface { background-color: rgb(255 255 255 / 0.06); }
+html.style-glass .auth-scene .bg-surface-2 { background-color: rgb(255 255 255 / 0.05); }
+html.style-glass .auth-scene .bg-ink { background-image: linear-gradient(120deg, #ffffff, #e4dcff); }
+html.style-glass .auth-scene h1.font-display {
+  background-image: linear-gradient(100deg, #ffffff 0%, #ffc6ee 55%, #ffb23f 100%);
+}
 @media (max-width: 1023px) {
   html.style-glass body::before { width: 220px; height: 220px; right: -80px; top: -60px; }
   html.style-glass body::after { width: 200px; height: 200px; left: -70px; bottom: 60px; }
