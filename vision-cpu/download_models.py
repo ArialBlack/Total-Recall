@@ -1,13 +1,13 @@
 """Downloads the models into the image at build time, so the service starts without the network."""
 from huggingface_hub import snapshot_download
-from transformers import AutoModelForCausalLM, AutoProcessor
+from transformers import AutoProcessor, Florence2ForConditionalGeneration
 from nudenet import NudeDetector
 
 from model_ref import MODEL, REVISION
 
-# The repository at the pinned revision; loading from its folder keeps the model's code to it
+# The repository at the pinned revision; the service loads it from this snapshot only
 path = snapshot_download(MODEL, revision=REVISION)
-AutoProcessor.from_pretrained(path, trust_remote_code=True)
-AutoModelForCausalLM.from_pretrained(path, trust_remote_code=True)
+AutoProcessor.from_pretrained(path)
+Florence2ForConditionalGeneration.from_pretrained(path)
 NudeDetector()
 print("models ready")

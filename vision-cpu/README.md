@@ -17,9 +17,11 @@ For the dev setup:
 docker compose up -d vision-cpu     # http://localhost:7080; then VISION_CPU_URL=http://localhost:7080
 ```
 
-The model is downloaded at build time at a pinned revision (`model_ref.py`, `download_models.py`) and its
-code is loaded from that snapshot only, so the service starts without network access. The image is about
-3 GB (CPU-only torch); it needs about 2 GB of memory and takes roughly 30 seconds per photo.
+The model is downloaded at build time at a pinned revision (`model_ref.py`, `download_models.py`), so the
+service starts without network access. It is the
+[florence-community](https://huggingface.co/florence-community/Florence-2-base) conversion of the same weights
+for the Florence-2 implementation built into transformers: no code is loaded from the model's repository.
+The image is about 3 GB (CPU-only torch); it needs about 2 GB of memory and takes roughly 30 seconds per photo.
 
 ## API
 

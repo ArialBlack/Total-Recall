@@ -5,10 +5,13 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
-# CPU-only torch: the default wheel carries CUDA (~2 GB more), useless here. torchvision (for timm)
-# from the same index: the PyPI one is built for CUDA torch and fails to load ("torchvision::nms")
+# CPU-only torch: the default wheel carries CUDA (~2 GB more), useless here. torchvision (for the
+# image processor) from the same index: the PyPI one is built for CUDA torch and fails to load
+# ("torchvision::nms"). pip, setuptools and wheel are upgraded first: the base image's ones have known
+# vulnerabilities
 COPY requirements.txt .
-RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 torchvision==0.20.1 \
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
+    && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.14.1 torchvision==0.29.1 \
     && pip install --no-cache-dir -r requirements.txt
 
 # The models live in the image: the service starts without downloading anything

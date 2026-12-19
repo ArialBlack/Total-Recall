@@ -1,7 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import JSONResponse
 from PIL import Image
-from transformers import AutoProcessor, AutoModelForCausalLM
+from transformers import AutoProcessor, Florence2ForConditionalGeneration
 from nudenet import NudeDetector
 import torch
 import io
@@ -36,11 +36,10 @@ async def load_model():
         logger.info("Loading Florence-2-base...")
         # From the snapshot of the pinned revision, downloaded when the image was built (download_models.py)
         path = snapshot_download(MODEL, revision=REVISION, local_files_only=True)
-        processor = AutoProcessor.from_pretrained(path, trust_remote_code=True)
-        model = AutoModelForCausalLM.from_pretrained(
+        processor = AutoProcessor.from_pretrained(path)
+        model = Florence2ForConditionalGeneration.from_pretrained(
             path,
-            torch_dtype=torch.float32,
-            trust_remote_code=True
+            dtype=torch.float32
         ).to(device)
         model.eval()
         logger.info("✓ Florence-2 loaded")
@@ -106,8 +105,7 @@ async def caption(file: UploadFile = File(...), userContext: str | None = Form(d
 
         with torch.no_grad():
             generated_ids = model.generate(
-                input_ids=inputs["input_ids"],
-                pixel_values=inputs["pixel_values"],
+                **inputs,
                 max_new_tokens=256,
                 num_beams=3,
                 do_sample=False
