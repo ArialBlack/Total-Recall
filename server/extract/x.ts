@@ -6,9 +6,10 @@ import { decodeHtml, parsePage, type ParsedPage } from './page';
  * Posts on X (Twitter). The page of a post is a script shell: X puts the post into its meta tags
  * only now and then, and from a data-center address under a burst of shares it often sends a page
  * titled "X" with nothing else. So a post is read from X's embed data (what embedded tweets on
- * other sites use: cdn.syndication.twimg.com, no key); the page is the fallback, and a page with
- * nothing in it is a temporary failure, tried again later.
- * X_SYNDICATION_URL and X_PAGE_ORIGIN point tests at the fixture site.
+ * other sites use: cdn.syndication.twimg.com, no key), then from FxTwitter (X answers 403 to a
+ * data-center server there); the page is the last resort, and a page with nothing in it is a
+ * temporary failure, tried again later.
+ * X_SYNDICATION_URL, X_FX_URL and X_PAGE_ORIGIN point tests at the fixture site.
  */
 
 const X_HOSTS = new Set(['x.com', 'twitter.com', 'mobile.twitter.com', 'mobile.x.com']);
@@ -62,7 +63,7 @@ interface Tweet {
   note_tweet?: unknown;
 }
 
-/** t.co links в†’ the real ones; the link to the post's own photo goes (the photo is the cover) */
+/** t.co links → the real ones; the link to the post's own photo goes (the photo is the cover) */
 function plainText(t: Tweet): string {
   let text = t.text ?? '';
   for (const u of t.entities?.urls ?? []) text = text.split(u.url).join(u.expanded_url ?? u.display_url ?? u.url);
@@ -76,7 +77,7 @@ const author = (t: Tweet) => {
   return name && handle ? `${name} (${handle})` : (name ?? handle);
 };
 
-/** A log line about a post: `[x] <memory id or "preview"> <post id> вЂ¦` */
+/** A log line about a post: `[x] <memory id or "preview"> <post id> …` */
 export const xLog = (who: string, id: string, what: string) => console.log(`[x] ${who} post ${id} ${what}`);
 
 /** Why there was no post: for the log and for the error the user sees */
@@ -141,14 +142,71 @@ export function describeXPage(res: { status: number; body: Buffer }, page: Parse
   return `HTTP ${res.status}, ${kb(res.body.length)}, ${title}, ${page.description ? `description ${page.description.length} chars` : 'no description'}`;
 }
 
+interface FxTweet {
+  text?: string;
+  author?: { name?: string; screen_name?: string };
+  media?: { all?: { type?: string; url?: string; thumbnail_url?: string }[] };
+  quote?: FxTweet;
+}
+
+const fxAuthor = (t: FxTweet) => author({ user: t.author });
+
 /**
- * The post for a link to it: the embed data, and for a long post (cut short there) the text of
- * its page when the page has more of it. Without embed data, the reason: the caller reads the page.
+ * The post from FxTwitter (api.fxtwitter.com, the open service behind fxtwitter.com previews):
+ * X refuses its embed data to data-center addresses (403) and shows them an empty page, while
+ * FxTwitter answers servers. Its text is whole (long posts too), with t.co links already real.
+ */
+export async function fetchFxTwitter(id: string, url: string, who = '-'): Promise<XResult> {
+  const base = process.env.X_FX_URL || 'https://api.fxtwitter.com';
+  const user = new URL(url).pathname.split('/')[1] || 'i';
+  const started = Date.now();
+  let j: { code?: number; message?: string; tweet?: FxTweet };
+  let body = '';
+  try {
+    const res = await safeFetch(`${base}/${encodeURIComponent(user)}/status/${id}`, { accept: 'application/json', timeoutMs: 10_000 });
+    body = res.body.toString('utf8');
+    j = JSON.parse(body);
+  } catch (e) {
+    const reason = e instanceof SyntaxError ? `not JSON: ${body.slice(0, 120).replace(/\s+/g, ' ')}` : e instanceof Error ? e.message : String(e);
+    xLog(who, id, `fxtwitter: ${reason} (${Date.now() - started} ms)`);
+    return { reason: `fxtwitter: ${reason}` };
+  }
+  const t = j.tweet;
+  const text = t?.text?.trim() ?? '';
+  const author_ = t ? fxAuthor(t) : undefined;
+  if (j.code !== 200 || !t || (!text && !author_)) {
+    const reason = `${j.code ?? 'no code'} ${j.message ?? 'no post in the answer'}`;
+    xLog(who, id, `fxtwitter: ${reason}`);
+    return { reason: `fxtwitter: ${reason}` };
+  }
+  const media = t.media?.all ?? [];
+  const image = media.find((m) => m.type === 'photo' && m.url)?.url ?? media.find((m) => m.thumbnail_url)?.thumbnail_url;
+  const quoted = t.quote?.text?.trim() ?? '';
+  xLog(who, id, `fxtwitter: ok, ${text.length} chars${image ? ', picture' : ''}${quoted ? ', quote' : ''} (${Date.now() - started} ms)`);
+  return {
+    post: {
+      url: `https://x.com/${t.author?.screen_name ?? 'i'}/status/${id}`,
+      title: author_ ? `${author_} on X` : undefined,
+      description: text || undefined,
+      siteName: 'x.com',
+      image,
+      text: [text, quoted && `Quoting ${t.quote && fxAuthor(t.quote) ? `${fxAuthor(t.quote)}: ` : ''}${quoted}`].filter(Boolean).join('\n\n'),
+      truncated: false,
+    },
+  };
+}
+
+/**
+ * The post for a link to it: X's embed data; FxTwitter when X refuses it (or cut a long post
+ * short); the page for the rest of a long post. Without a post, the reasons: the caller reads the page.
  */
 export async function readXPost(id: string, url: string, who = '-', timeoutMs = 15_000): Promise<XResult> {
   const result = await fetchTweet(id, who);
   const tweet = result.post;
-  if (!tweet?.truncated) return result;
+  if (tweet && !tweet.truncated) return result;
+  const fx = await fetchFxTwitter(id, url, who);
+  if (fx.post) return fx;
+  if (!tweet) return { reason: [result.reason, fx.reason].filter(Boolean).join('; ') };
   try {
     const res = await safeFetch(xPageUrl(url), { timeoutMs });
     const page = parsePage(decodeHtml(res.body, res.contentType), res.url);
@@ -163,7 +221,7 @@ export async function readXPost(id: string, url: string, who = '-', timeoutMs = 
   return result;
 }
 
-/** The post's page without tracking (?s=09, ?t=вЂ¦), at X_PAGE_ORIGIN in tests */
+/** The post's page without tracking (?s=09, ?t=…), at X_PAGE_ORIGIN in tests */
 export function xPageUrl(url: string): string {
   const u = new URL(url);
   const origin = process.env.X_PAGE_ORIGIN;
@@ -172,7 +230,7 @@ export function xPageUrl(url: string): string {
 
 /**
  * Temporary: tried again by the queue; the message stays if every try got nothing. It says what
- * X answered: "X didnвЂ™t show the post (embed data: вЂ¦; page: empty) вЂ” try again in a few minutes"
+ * X answered: "X didn’t show the post (embed data: …; page: empty) — try again in a few minutes"
  */
 export const emptyXPageError = (embed?: string, page = 'empty') =>
-  new FetchError(`X didnвЂ™t show the post (${[embed, `page: ${page}`].filter(Boolean).join('; ')}) вЂ” try again in a few minutes`, false);
+  new FetchError(`X didn’t show the post (${[embed, `page: ${page}`].filter(Boolean).join('; ')}) — try again in a few minutes`, false);

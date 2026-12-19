@@ -14,6 +14,7 @@ x-e2e-env: &e2e-env
   FETCH_ALLOW_PRIVATE: localhost:3999
   # Posts on X come from the fixture site (server/extract/x.ts)
   X_SYNDICATION_URL: http://localhost:3999
+  X_FX_URL: http://localhost:3999/fx
   X_PAGE_ORIGIN: http://localhost:3999/x
   AI_PROVIDER: fake
   VISION_CPU_URL: ""

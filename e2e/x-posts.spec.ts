@@ -12,6 +12,7 @@ const POST = '1111111111111111111';
 const FLAKY = '2222222222222222222';
 const DELETED = '3333333333333333333';
 const LONG = '4444444444444444444';
+const FX = '6666666666666666666';
 
 async function saveLink(page: import('@playwright/test').Page, url: string) {
   const res = await page.request.post('/api/v1/memories', { data: { kind: 'link', url } });
@@ -46,6 +47,24 @@ test('a post comes from X’s embed data: author, text with real links, the quot
   await expect(page.locator('article', { hasText: 'Fixture Person (@fixture) on X' })).toBeVisible();
 });
 
+test('X refuses its embed data (403, as to a server): the post comes from FxTwitter', async ({ page }) => {
+  const user = await createUser();
+  await signIn(page, user);
+  const url = `https://x.com/fxperson/status/${FX}`;
+  const preview = await page.request.get(`/api/v1/preview?url=${encodeURIComponent(url)}`);
+  expect(await preview.json()).toMatchObject({ title: 'Fx Person (@fxperson) on X', description: 'Seen through FxTwitter: http://example.com/fx-page' });
+
+  const m = await processed(await saveLink(page, url));
+  expect(m).toMatchObject({
+    status: 'ready',
+    title: 'Fx Person (@fxperson) on X',
+    excerpt: 'Seen through FxTwitter: http://example.com/fx-page',
+  });
+  expect(m.contentText).toContain('Quoting Quoted One (@quoted): Quoted through Fx');
+  // The video's frame is the cover
+  expect(m.assets.filter((a) => a.kind === 'cover')).toHaveLength(1);
+});
+
 test('a long post, cut short in the embed data, takes its whole text from the page', async ({ page }) => {
   const user = await createUser();
   await signIn(page, user);
@@ -77,7 +96,8 @@ test('a post X never shows fails with a message and a Retry, not an empty "X"', 
   const m = await processed(id, 100_000);
   expect(m.status).toBe('failed');
   // What X answered, in the message: no need to read the server log
-  const message = 'X didn’t show the post (embed data: TweetTombstone; page: empty) — try again in a few minutes';
+  const message =
+    'X didn’t show the post (embed data: TweetTombstone; fxtwitter: The page doesn’t exist (404); page: empty) — try again in a few minutes';
   expect(m.error).toBe(message);
   expect(m.title ?? '').not.toBe('X');
   await page.goto(`/m/${id}`);

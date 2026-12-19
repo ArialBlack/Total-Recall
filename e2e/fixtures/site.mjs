@@ -103,6 +103,19 @@ const xPost = page(
   '',
 );
 const xAsked = new Map();
+// FxTwitter (/fx/<user>/status/<id>): only 6666…, a post X's embed data refuses (as X does to servers)
+const FX_POST = '6666666666666666666';
+const fxTweet = {
+  code: 200,
+  message: 'OK',
+  tweet: {
+    id: FX_POST,
+    text: 'Seen through FxTwitter: http://example.com/fx-page',
+    author: { name: 'Fx Person', screen_name: 'fxperson' },
+    media: { all: [{ type: 'video', url: 'http://localhost/v.mp4', thumbnail_url: `http://localhost:${PORT}/cover.png` }] },
+    quote: { text: 'Quoted through Fx', author: { name: 'Quoted One', screen_name: 'quoted' } },
+  },
+};
 
 const server = http.createServer((req, res) => {
   const path = (req.url ?? '/').split('?')[0];
@@ -137,7 +150,14 @@ const server = http.createServer((req, res) => {
     if (id === X.post) return send(200, 'application/json', JSON.stringify(tweet));
     if (id === X.long) return send(200, 'application/json', JSON.stringify(longTweet));
     if (id === X.deleted) return send(200, 'application/json', JSON.stringify({ __typename: 'TweetTombstone', tombstone: {} }));
+    // What X answers a data-center server
+    if (id === FX_POST) return send(403, 'text/html', 'Forbidden');
     return send(404, 'application/json', '{}');
+  }
+  const fx = path.match(/^\/fx\/[^/]+\/status\/(\d+)$/);
+  if (fx) {
+    if (fx[1] === FX_POST) return send(200, 'application/json', JSON.stringify(fxTweet));
+    return send(404, 'application/json', JSON.stringify({ code: 404, message: 'NOT_FOUND', tweet: null }));
   }
   const xPage = path.match(/^\/x\/[^/]+\/status\/(\d+)$/);
   if (xPage) {

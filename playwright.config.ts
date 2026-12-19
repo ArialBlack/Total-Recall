@@ -37,6 +37,7 @@ const serverEnv = {
   FETCH_ALLOW_PRIVATE: 'localhost:3999',
   // Posts on X come from the fixture site (server/extract/x.ts)
   X_SYNDICATION_URL: 'http://localhost:3999',
+  X_FX_URL: 'http://localhost:3999/fx',
   X_PAGE_ORIGIN: 'http://localhost:3999/x',
   // Deterministic models instead of Claude / Voyage / Tavily (server/ai/fake.ts)
   AI_PROVIDER: 'fake',
